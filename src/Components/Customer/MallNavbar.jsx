@@ -2,37 +2,34 @@ import React, { useState, useEffect } from 'react';
 import { ShoppingBag, Heart, Sun, Moon, Truck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
+import SingleCartLogo from '../Shared/SingleCartLogo';
+
 const MallNavbar = ({
   cartCount = 0,
-  onOpenCart,
   favoritesCount = 0,
+  onOpenCart,
   onOpenFavorites,
   onOpenTracker
 }) => {
   const navigate = useNavigate();
   const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('sc_customer_theme') || 'light';
+    try {
+      return localStorage.getItem('sc_customer_theme') || 'light';
+    } catch (e) {
+      return 'light';
+    }
   });
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    try {
-      localStorage.setItem('sc_customer_theme', theme);
-    } catch (e) {}
-  }, [theme]);
-
-  useEffect(() => {
     const handleThemeChange = (e) => {
-      if (e.detail && typeof e.detail === 'string') {
-        setTheme(e.detail);
-      }
+      if (e.detail) setTheme(e.detail);
     };
     window.addEventListener('sc:customer_theme_changed', handleThemeChange);
     return () => window.removeEventListener('sc:customer_theme_changed', handleThemeChange);
   }, []);
 
   const toggleTheme = () => {
-    const next = theme === 'light' ? 'dark' : 'light';
+    const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
     try {
       localStorage.setItem('sc_customer_theme', next);
@@ -44,11 +41,9 @@ const MallNavbar = ({
   return (
     <nav className="mall-navbar">
       <div className="mall-nav-inner">
-        {/* Brand with shopping icon */}
+        {/* Brand with SingleCart official logo */}
         <div className="mall-brand" onClick={() => navigate('/mall')}>
-          <div className="mall-logo-icon" title="SingleCart Digital Mall">
-            <ShoppingBag size={20} />
-          </div>
+          <SingleCartLogo size={38} />
           <div className="mall-brand-text">
             <h1>SingleCart</h1>
             <span>The Digital Mall</span>

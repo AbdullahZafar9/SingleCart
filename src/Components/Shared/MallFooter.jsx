@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { ShoppingBag, Lock } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import PortalSelectModal from '../Customer/PortalSelectModal';
+import SingleCartLogo from './SingleCartLogo';
 
 const MallFooter = () => {
   const [isPortalModalOpen, setIsPortalModalOpen] = useState(false);
@@ -10,9 +11,7 @@ const MallFooter = () => {
       <footer className="mall-footer">
         <div className="mall-footer-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div className="mall-logo-icon" style={{ width: '34px', height: '34px' }}>
-              <ShoppingBag size={18} color="#ffffff" />
-            </div>
+            <SingleCartLogo size={34} />
             <div>
               <strong style={{ fontSize: '1rem', color: 'var(--text-primary)' }}>SingleCart</strong>
               <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>

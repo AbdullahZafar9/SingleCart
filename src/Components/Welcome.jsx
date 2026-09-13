@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import '../CSS/welcome.css';
 
+import SingleCartLogo from './Shared/SingleCartLogo';
+
 const FULL_DESCRIPTION =
   'Step into a unified digital mall platform connecting premier fashion brands, skincare specialists, and tech innovators under one roof. Browse curated storefronts with zero login friction, drop items from multiple shops into your single cart, and enjoy seamless tracked doorstep delivery.';
 
@@ -42,9 +44,7 @@ const Welcome = () => {
         {/* Brand Header */}
         <header className="welcomeTopBar">
           <div className="welcomeBrand">
-            <div className="brandLogoIcon">
-              <ShoppingBag size={20} color="#ffffff" />
-            </div>
+            <SingleCartLogo size={38} />
             <span className="brandName">
               Single<span>Cart</span>
             </span>

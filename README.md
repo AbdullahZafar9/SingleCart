@@ -120,10 +120,12 @@ Recruiters and evaluators can test each portal using the following pre-configure
 
 ---
 
+
 ## 📄 License
 This project is open source and available under the [MIT License](LICENSE).
 
 ---
+
 
 ## 👨‍💻 Author & Connect
 
@@ -134,3 +136,10 @@ This project is open source and available under the [MIT License](LICENSE).
 - 📸 **Instagram**: [@abdullahqazi__](https://www.instagram.com/abdullahqazi__?igsi=eWZ0c2lzazB3OHJn)
 - 💬 **WhatsApp**: [+92 323 0539065](https://wa.me/923230539065)
 - 🐦 **X (Twitter)**: [@_qaziabdullah_](https://x.com/_qaziabdullah_)
+
+---
+
+## ⭐ Support
+
+If you like this project or find it helpful, please consider giving it a **⭐ Star** on GitHub!
+

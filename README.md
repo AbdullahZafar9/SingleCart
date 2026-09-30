@@ -102,18 +102,6 @@ The application will launch at `http://localhost:3000`.
 
 ---
 
-## 🔑 Evaluation & Demo Credentials
-
-Recruiters and evaluators can test each portal using the following pre-configured credentials:
-
-| Portal | Live Route | Role / Identity | Demo Password |
-| :--- | :--- | :--- | :--- |
-| **Welcome / Customer Mall** | [`https://singlecart.vercel.app/mall`](https://singlecart.vercel.app/mall) | Frictionless Shopper | *No login needed* |
-| **Retailer Operations** | [`https://singlecart.vercel.app/retailer`](https://singlecart.vercel.app/retailer) | Boutique Manager (`kinetics@singlecart.com` or any demo boutique) | `Qazi@9999` |
-| **Admin Command Center** | [`https://singlecart.vercel.app/admin`](https://singlecart.vercel.app/admin) | Global Administrator (`admin@singlecart.com`) | `12345678` |
-
----
-
 ## 📱 Mobile & Desktop Responsiveness
 - **Mobile First**: Dynamic viewport scaling, full-width touch drawers, responsive category filter chips with invisible horizontal momentum scrolling, and touch-optimized action targets (>= 44px).
 - **Laptop & Desktop**: Centered max-width containers, multi-column product grids, real-time analytics side panels, and keyboard accessibility.

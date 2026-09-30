@@ -81,6 +81,22 @@ export const initializeLocalStorage = () => {
 
   if (!localStorage.getItem(STORAGE_KEYS.SHOPS)) {
     setStoredList(STORAGE_KEYS.SHOPS, INITIAL_SHOPS);
+  } else {
+    // Migration: ensure all builtin initial shops have password "Qazi@9999"
+    try {
+      const existing = getStoredList(STORAGE_KEYS.SHOPS, INITIAL_SHOPS);
+      let changed = false;
+      const updated = existing.map((s) => {
+        if (s.id && String(s.id).startsWith('retailer-') && s.password !== 'Qazi@9999') {
+          changed = true;
+          return { ...s, password: 'Qazi@9999' };
+        }
+        return s;
+      });
+      if (changed) {
+        setStoredList(STORAGE_KEYS.SHOPS, updated);
+      }
+    } catch (e) {}
   }
   if (!localStorage.getItem(STORAGE_KEYS.PRODUCTS)) {
     setStoredList(STORAGE_KEYS.PRODUCTS, INITIAL_PRODUCTS);
@@ -184,7 +200,7 @@ export const createShop = async (shopData) => {
     location_in_mall: 'Verified Online Store',
     phone: shopData.phone || '+1 (555) 000-0000',
     email: (shopData.email || '').trim().toLowerCase(),
-    password: shopData.password || 'vendor123',
+    password: shopData.password || 'Qazi@9999',
     description: shopData.description || 'Welcome to our verified official online storefront.',
     logo_url: shopData.logo_url || brandSvgLogo,
     banner_url: defaultBanner,
@@ -302,9 +318,10 @@ export const normalizePhone = (phoneStr) => {
 };
 
 export const findShopByCredentials = (identifier, password) => {
-  if (!identifier) return null;
+  if (!identifier || !password || !password.trim()) return null;
   const cleanId = String(identifier).trim().toLowerCase();
   const cleanPhone = normalizePhone(identifier);
+  const cleanPass = password.trim();
   const shops = getStoredList(STORAGE_KEYS.SHOPS, INITIAL_SHOPS);
 
   const matched = shops.find((s) => {
@@ -322,9 +339,9 @@ export const findShopByCredentials = (identifier, password) => {
     const matchesName = shopName && shopName === cleanId;
 
     if (matchesEmail || matchesPhone || matchesName) {
-      if (!password) return true;
-      const expectedPassword = s.password || 'vendor123';
-      return expectedPassword === password.trim();
+      const isBuiltin = s.id && String(s.id).startsWith('retailer-');
+      const expectedPassword = isBuiltin ? 'Qazi@9999' : (s.password || 'Qazi@9999');
+      return expectedPassword === cleanPass;
     }
     return false;
   });

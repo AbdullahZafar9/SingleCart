@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Store, ArrowLeft, ArrowRight, Lock, Smartphone } from 'lucide-react';
+import { Store, ArrowLeft, ArrowRight, Lock, Smartphone, KeyRound } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../../supabaseClient';
 import { getShops, findShopByCredentials } from '../../Data/mallStore';
 import RetailerApplicationModal from './RetailerApplicationModal';
@@ -8,10 +8,12 @@ import '../../CSS/retailer.css';
 
 const RetailerLogin = ({ onLoginSuccess }) => {
   const navigate = useNavigate();
+  const passwordInputRef = useRef(null);
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [infoMessage, setInfoMessage] = useState('');
   const [availableShops, setAvailableShops] = useState([]);
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
 
@@ -26,10 +28,18 @@ const RetailerLogin = ({ onLoginSuccess }) => {
   const handleLogin = async (e) => {
     e.preventDefault();
     setErrorMessage('');
+    setInfoMessage('');
     setLoading(true);
 
     const cleanId = identifier.trim();
     const cleanPass = password.trim();
+
+    if (!cleanPass) {
+      setErrorMessage('Please enter your store password to sign in (Demo password: Qazi@9999).');
+      setLoading(false);
+      passwordInputRef.current?.focus();
+      return;
+    }
 
     // 1. Direct match against local & synchronized shop credentials (Email OR Mobile Phone)
     const localMatched = findShopByCredentials(cleanId, cleanPass);
@@ -73,7 +83,11 @@ const RetailerLogin = ({ onLoginSuccess }) => {
       (s) => (s.shop_name && s.shop_name.toLowerCase() === cleanId.toLowerCase())
     );
 
-    if (fallbackMatch && cleanPass === (fallbackMatch.password || 'vendor123')) {
+    const expectedFallbackPass = (fallbackMatch?.id && String(fallbackMatch.id).startsWith('retailer-'))
+      ? 'Qazi@9999'
+      : (fallbackMatch?.password || 'Qazi@9999');
+
+    if (fallbackMatch && cleanPass === expectedFallbackPass) {
       if (onLoginSuccess) onLoginSuccess(fallbackMatch);
       navigate('/retailer');
       setLoading(false);
@@ -81,14 +95,20 @@ const RetailerLogin = ({ onLoginSuccess }) => {
     }
 
     setErrorMessage(
-      'Invalid credentials. Please enter the valid Email or Mobile Number and Password assigned by the mall admin.'
+      'Invalid credentials. Please verify your Email/Mobile and Password (Demo password: Qazi@9999).'
     );
     setLoading(false);
   };
 
   const handleQuickDemoSwitch = (shop) => {
-    if (onLoginSuccess) onLoginSuccess(shop);
-    navigate('/retailer');
+    const shopIdentifier = shop.email || shop.phone || shop.shop_name;
+    setIdentifier(shopIdentifier);
+    setPassword('');
+    setErrorMessage('');
+    setInfoMessage(`Store "${shop.shop_name}" selected. Please enter password (Qazi@9999) to log in.`);
+    setTimeout(() => {
+      passwordInputRef.current?.focus();
+    }, 50);
   };
 
   return (
@@ -120,6 +140,26 @@ const RetailerLogin = ({ onLoginSuccess }) => {
             <h2>Retailer Vendor Portal</h2>
             <p>Access your live store terminal to manage products, orders, and storefront settings</p>
           </div>
+
+          {infoMessage && (
+            <div
+              style={{
+                background: 'rgba(59, 130, 246, 0.12)',
+                border: '1px solid rgba(59, 130, 246, 0.35)',
+                color: '#60a5fa',
+                padding: '10px 14px',
+                borderRadius: '8px',
+                fontSize: '0.84rem',
+                marginBottom: '16px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px'
+              }}
+            >
+              <KeyRound size={16} style={{ flexShrink: 0 }} />
+              <span>{infoMessage}</span>
+            </div>
+          )}
 
           {errorMessage && (
             <div
@@ -167,14 +207,20 @@ const RetailerLogin = ({ onLoginSuccess }) => {
             </div>
 
             <div className="form-group">
-              <label className="form-label">
-                <Lock size={13} style={{ display: 'inline', marginRight: '6px' }} />
-                Password
+              <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>
+                  <Lock size={13} style={{ display: 'inline', marginRight: '6px' }} />
+                  Password
+                </span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--accent-gold)', fontWeight: '600' }}>
+                  Demo: Qazi@9999
+                </span>
               </label>
               <input
+                ref={passwordInputRef}
                 type="password"
                 className="form-input"
-                placeholder="••••••••"
+                placeholder="Enter password (e.g. Qazi@9999)"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -232,7 +278,13 @@ const RetailerLogin = ({ onLoginSuccess }) => {
 
           {/* Quick Demo Store Selector */}
           <div className="demo-selector-section">
-            <h4>Quick Switch Demo Accounts</h4>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
+              <h4 style={{ margin: 0 }}>Quick Select Demo Accounts</h4>
+              <span style={{ fontSize: '0.74rem', color: 'var(--accent-gold)' }}>Password: Qazi@9999</span>
+            </div>
+            <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: '0 0 10px 0' }}>
+              Select a store to fill identifier, then enter password <strong>Qazi@9999</strong> to log in.
+            </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {availableShops.slice(0, 4).map((shop) => (
                 <button
@@ -248,7 +300,7 @@ const RetailerLogin = ({ onLoginSuccess }) => {
                       {shop.email || 'vendor'} • {shop.phone || '+1 555-0100'}
                     </span>
                   </div>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--accent-gold)' }}>Login →</span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--accent-gold)' }}>Select Store →</span>
                 </button>
               ))}
             </div>

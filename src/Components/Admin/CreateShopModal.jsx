@@ -33,7 +33,7 @@ const CreateShopModal = ({ isOpen, onClose, onShopCreated, initialData = null })
   const [customDepartment, setCustomDepartment] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('vendor123');
+  const [password, setPassword] = useState('Qazi@9999');
   const [description, setDescription] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successData, setSuccessData] = useState(null);
@@ -65,7 +65,7 @@ const CreateShopModal = ({ isOpen, onClose, onShopCreated, initialData = null })
     setCustomDepartment('');
     setPhone('');
     setEmail('');
-    setPassword('vendor123');
+    setPassword('Qazi@9999');
     setDescription('');
     setIsSubmitting(false);
     setSuccessData(null);

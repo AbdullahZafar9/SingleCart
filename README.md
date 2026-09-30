@@ -109,7 +109,7 @@ Recruiters and evaluators can test each portal using the following pre-configure
 | Portal | Live Route | Role / Identity | Demo Password |
 | :--- | :--- | :--- | :--- |
 | **Welcome / Customer Mall** | [`https://singlecart.vercel.app/mall`](https://singlecart.vercel.app/mall) | Frictionless Shopper | *No login needed* |
-| **Retailer Operations** | [`https://singlecart.vercel.app/retailer`](https://singlecart.vercel.app/retailer) | Store Manager (`aura@singlecart.com`) | `store123` |
+| **Retailer Operations** | [`https://singlecart.vercel.app/retailer`](https://singlecart.vercel.app/retailer) | Boutique Manager (`kinetics@singlecart.com` or any demo boutique) | `Qazi@9999` |
 | **Admin Command Center** | [`https://singlecart.vercel.app/admin`](https://singlecart.vercel.app/admin) | Global Administrator (`admin@singlecart.com`) | `12345678` |
 
 ---

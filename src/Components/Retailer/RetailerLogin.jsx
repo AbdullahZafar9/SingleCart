@@ -35,7 +35,7 @@ const RetailerLogin = ({ onLoginSuccess }) => {
     const cleanPass = password.trim();
 
     if (!cleanPass) {
-      setErrorMessage('Please enter your store password to sign in (Demo password: Qazi@9999).');
+      setErrorMessage('Please enter your store password to sign in.');
       setLoading(false);
       passwordInputRef.current?.focus();
       return;
@@ -95,7 +95,7 @@ const RetailerLogin = ({ onLoginSuccess }) => {
     }
 
     setErrorMessage(
-      'Invalid credentials. Please verify your Email/Mobile and Password (Demo password: Qazi@9999).'
+      'Invalid credentials. Please verify your Email or Mobile Number and Password.'
     );
     setLoading(false);
   };
@@ -105,7 +105,7 @@ const RetailerLogin = ({ onLoginSuccess }) => {
     setIdentifier(shopIdentifier);
     setPassword('');
     setErrorMessage('');
-    setInfoMessage(`Store "${shop.shop_name}" selected. Please enter password (Qazi@9999) to log in.`);
+    setInfoMessage(`Store "${shop.shop_name}" selected. Please enter password to sign in.`);
     setTimeout(() => {
       passwordInputRef.current?.focus();
     }, 50);
@@ -207,20 +207,15 @@ const RetailerLogin = ({ onLoginSuccess }) => {
             </div>
 
             <div className="form-group">
-              <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>
-                  <Lock size={13} style={{ display: 'inline', marginRight: '6px' }} />
-                  Password
-                </span>
-                <span style={{ fontSize: '0.75rem', color: 'var(--accent-gold)', fontWeight: '600' }}>
-                  Demo: Qazi@9999
-                </span>
+              <label className="form-label">
+                <Lock size={13} style={{ display: 'inline', marginRight: '6px' }} />
+                Password
               </label>
               <input
                 ref={passwordInputRef}
                 type="password"
                 className="form-input"
-                placeholder="Enter password (e.g. Qazi@9999)"
+                placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -278,12 +273,9 @@ const RetailerLogin = ({ onLoginSuccess }) => {
 
           {/* Quick Demo Store Selector */}
           <div className="demo-selector-section">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
-              <h4 style={{ margin: 0 }}>Quick Select Demo Accounts</h4>
-              <span style={{ fontSize: '0.74rem', color: 'var(--accent-gold)' }}>Password: Qazi@9999</span>
-            </div>
-            <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: '0 0 10px 0' }}>
-              Select a store to fill identifier, then enter password <strong>Qazi@9999</strong> to log in.
+            <h4 style={{ margin: 0 }}>Quick Select Demo Accounts</h4>
+            <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: '4px 0 10px 0' }}>
+              Select a boutique to prefill the login identifier.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {availableShops.slice(0, 4).map((shop) => (

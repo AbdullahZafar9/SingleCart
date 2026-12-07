@@ -10,6 +10,27 @@
 
 **SingleCart** is a modern multi-tenant digital mall architecture that bridges the gap between single-vendor ordering systems and multi-store SaaS marketplaces. It enables customers to browse curated boutique storefronts with zero login friction, drop products from multiple independent merchants into a unified cart, and fulfill orders with real-time tracking.
 
+### Try it in 60 seconds
+
+1. Open the [live mall](https://singlecart.vercel.app/mall) and add a product from one store.
+2. Jump to a second store and add another product — the cart keeps both tenants.
+3. Check out, then track the order with the phone number you entered.
+
+---
+
+## 📸 Product Tour
+
+| Mall Directory | Boutique Storefront |
+| :---: | :---: |
+| ![SingleCart mall directory](docs/screenshots/mall-directory.jpeg) | ![Kinetics storefront catalog](docs/screenshots/storefront.jpeg) |
+
+<details>
+<summary><strong>Admin sign-in (server-verified session)</strong></summary>
+
+![SingleCart admin login](docs/screenshots/admin-login.jpeg)
+
+</details>
+
 ---
 
 ## 🌟 3-Sided Ecosystem Architecture
@@ -52,7 +73,7 @@
 | Layer | Technology |
 | :--- | :--- |
 | **Frontend Framework** | React 18 (`react-scripts`) |
-| **Routing & Navigation** | React Router DOM v6 |
+| **Routing & Navigation** | React Router DOM v7 |
 | **Icons & Micro-Interactions** | Lucide React |
 | **Styling & Design System** | Modular Vanilla CSS (Light & Obsidian Dark Modes, CSS Grid & Flexbox, Fluid Typography) |
 | **Backend & Database** | Supabase (PostgreSQL, Realtime WebSockets, Row Level Security) |
@@ -68,6 +89,40 @@ SingleCart is powered by **Supabase PostgreSQL** designed around multi-tenant is
 - **Row Level Security (RLS)**: Enforces public catalog discovery while strictly restricting order management and catalog mutations to authenticated store managers.
 - **SQL Migration Script**: Complete production DDL schema and security policies are maintained in [`supabase/schema.sql`](supabase/schema.sql).
 
+```mermaid
+flowchart LR
+    subgraph Client["React SPA"]
+        Mall["Customer Mall<br/>(no login)"]
+        Retail["Retailer Terminal"]
+        Admin["Admin Command Center"]
+    end
+
+    Auth["Supabase Auth<br/>email / password + JWT"]
+
+    subgraph DB["Supabase PostgreSQL (RLS enforced)"]
+        Profiles[("profiles<br/>role: admin | retailer")]
+        Products[("products")]
+        Orders[("orders")]
+        Apps[("store_applications")]
+    end
+
+    Mall -->|public read| Profiles
+    Mall -->|browse / place order| Products
+    Mall --> Orders
+
+    Retail -->|sign in| Auth
+    Admin -->|sign in| Auth
+    Auth -->|JWT with auth.uid()| Retail
+    Auth -->|JWT with auth.uid()| Admin
+
+    Retail -->|own catalog only| Products
+    Retail -->|own orders only| Orders
+    Admin -->|is_admin() bypass| Profiles
+    Admin --> Products
+    Admin --> Orders
+    Admin --> Apps
+```
+
 ### Authentication & Roles
 Authentication is delegated to **Supabase Auth (GoTrue)** and enforced at the database boundary:
 - Passwords are verified server-side and never stored in application tables or `localStorage`.
@@ -76,6 +131,13 @@ Authentication is delegated to **Supabase Auth (GoTrue)** and enforced at the da
 - `/retailer` and `/admin` are session-guarded routes that re-verify the session and role on every load.
 - Retailers can sign in with either their registered email or mobile number; the phone is resolved to the account email before the password is checked.
 
+| Route | Who can enter | Enforced by |
+| :--- | :--- | :--- |
+| `/mall`, `/store/:id` | Everyone | Public read policies |
+| `/retailer` | Signed-in retailer | Session guard + RLS on own rows |
+| `/admin` | `profiles.role = 'admin'` | Session guard + `is_admin()` policies |
+| Store deletion / data purge | Admin who re-enters their password | Fresh Supabase credential check |
+
 Provisioning and the one-time admin bootstrap are documented in [`supabase/schema.sql`](supabase/schema.sql).
 
 ### Hybrid Persistence Engine
@@ -83,6 +145,32 @@ SingleCart implements an offline-first hybrid synchronization layer for the publ
 - Operates in full cloud-connected mode when Supabase credentials are configured.
 - Automatically falls back to resilient `localStorage` state with optimistic UI updates when operating offline or during evaluation without external credentials.
 - Administrative and retailer authorization **always** requires a verified Supabase session; the local fallback is never trusted for privileged access.
+
+---
+
+## 🗂️ Project Structure
+
+```text
+SingleCart/
+├── src/
+│   ├── Components/
+│   │   ├── Customer/        # Mall, storefronts, cart, checkout, tracking
+│   │   ├── Retailer/        # Store-scoped catalog and order terminal
+│   │   ├── Admin/           # Provisioning, applications, analytics, audits
+│   │   └── Shared/          # Route guards, logo, footer
+│   ├── Data/
+│   │   ├── mallStore.js     # Hybrid cloud + local persistence layer
+│   │   └── initialMallData.js # Seeded demo storefronts and catalogs
+│   ├── Services/
+│   │   ├── authService.js   # Supabase Auth, sessions, roles, re-auth
+│   │   └── emailService.js  # Retailer credential delivery
+│   ├── CSS/                 # Modular design system (light + dark)
+│   └── supabaseClient.js    # Client bootstrap
+├── supabase/
+│   └── schema.sql           # Tables, RLS policies, triggers, bootstrap
+├── docs/screenshots/        # Product tour used in this README
+└── vercel.json              # SPA rewrite rules
+```
 
 ---
 

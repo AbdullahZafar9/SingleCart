@@ -114,6 +114,12 @@ function App() {
 
   // Restore the verified Supabase session on load and keep state in sync with it.
   useEffect(() => {
+    // Older builds trusted client-written role flags; remove them on sight.
+    try {
+      localStorage.removeItem('sc_admin_user');
+      localStorage.removeItem('sc_active_retailer');
+    } catch (e) {}
+
     if (!isAuthConfigured || !supabase) {
       setAuthHydrated(true);
       return undefined;

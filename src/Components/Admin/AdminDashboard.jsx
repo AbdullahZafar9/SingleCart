@@ -21,7 +21,8 @@ import {
   subscribeToOrders,
   getStoreApplications,
   subscribeToApplications,
-  updateStoreApplicationStatus
+  updateStoreApplicationStatus,
+  deleteStoreApplication
 } from '../../Data/mallStore';
 import RevenueAnalytics from './RevenueAnalytics';
 import OrderHistorySection from './OrderHistorySection';
@@ -320,6 +321,10 @@ const AdminDashboard = ({ adminUser, onLogout }) => {
             }}
             onDeclineApplication={async (appId) => {
               await updateStoreApplicationStatus(appId, 'Rejected');
+              fetchDashboardData();
+            }}
+            onDeleteApplication={async (appId) => {
+              await deleteStoreApplication(appId);
               fetchDashboardData();
             }}
           />

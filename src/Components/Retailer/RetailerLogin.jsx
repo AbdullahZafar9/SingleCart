@@ -1,8 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Store, ArrowLeft, ArrowRight, Lock, Smartphone, KeyRound } from 'lucide-react';
-import { supabase, isSupabaseConfigured } from '../../supabaseClient';
-import { getShops, findShopByCredentials } from '../../Data/mallStore';
+import { Store, ArrowLeft, ArrowRight, Lock, Smartphone, KeyRound, AlertTriangle } from 'lucide-react';
+import { getShops } from '../../Data/mallStore';
+import {
+  isAuthConfigured,
+  resolveLoginEmail,
+  signInWithPassword,
+  signOutAuth,
+  profileToRetailer
+} from '../../Services/authService';
 import RetailerApplicationModal from './RetailerApplicationModal';
 import '../../CSS/retailer.css';
 
@@ -29,75 +35,53 @@ const RetailerLogin = ({ onLoginSuccess }) => {
     e.preventDefault();
     setErrorMessage('');
     setInfoMessage('');
-    setLoading(true);
+
+    if (!isAuthConfigured) {
+      setErrorMessage('Authentication is not configured for this deployment.');
+      return;
+    }
 
     const cleanId = identifier.trim();
     const cleanPass = password.trim();
 
+    if (!cleanId) {
+      setErrorMessage('Please enter your registered email or mobile number.');
+      return;
+    }
+
     if (!cleanPass) {
       setErrorMessage('Please enter your store password to sign in.');
-      setLoading(false);
       passwordInputRef.current?.focus();
       return;
     }
 
-    // 1. Direct match against local & synchronized shop credentials (Email OR Mobile Phone)
-    const localMatched = findShopByCredentials(cleanId, cleanPass);
-    if (localMatched) {
-      if (onLoginSuccess) onLoginSuccess(localMatched);
-      navigate('/retailer');
-      setLoading(false);
-      return;
-    }
+    setLoading(true);
 
-    // 2. If Supabase is configured and input is an email, attempt Supabase Auth
-    if (isSupabaseConfigured && supabase && cleanId.includes('@')) {
-      try {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: cleanId,
-          password: cleanPass
-        });
+    try {
+      // Phone numbers are resolved to the store's registered email, then the
+      // password is verified server-side by Supabase Auth.
+      const email = await resolveLoginEmail(cleanId);
 
-        if (!error && data?.user) {
-          const shopProfile = availableShops.find(
-            (s) => s.id === data.user.id || (s.email && s.email.toLowerCase() === cleanId.toLowerCase())
-          ) || {
-            id: data.user.id,
-            email: data.user.email,
-            shop_name: data.user.user_metadata?.shop_name || 'My Store',
-            department: 'Online Storefront'
-          };
-
-          if (onLoginSuccess) onLoginSuccess(shopProfile);
-          navigate('/retailer');
-          setLoading(false);
-          return;
-        }
-      } catch (err) {
-        console.warn('Supabase auth attempt error:', err);
+      if (!email) {
+        setErrorMessage('No registered store was found for that email or mobile number.');
+        return;
       }
-    }
 
-    // 3. Fallback: match shop by name or default demo shop if in demo testing
-    const fallbackMatch = availableShops.find(
-      (s) => (s.shop_name && s.shop_name.toLowerCase() === cleanId.toLowerCase())
-    );
+      const { profile, user } = await signInWithPassword({ email, password: cleanPass });
 
-    const expectedFallbackPass = (fallbackMatch?.id && String(fallbackMatch.id).startsWith('retailer-'))
-      ? 'Qazi@9999'
-      : (fallbackMatch?.password || 'Qazi@9999');
+      if (profile?.role === 'admin') {
+        await signOutAuth();
+        setErrorMessage('Administrator accounts must sign in through the executive portal.');
+        return;
+      }
 
-    if (fallbackMatch && cleanPass === expectedFallbackPass) {
-      if (onLoginSuccess) onLoginSuccess(fallbackMatch);
-      navigate('/retailer');
+      if (onLoginSuccess) onLoginSuccess(profileToRetailer(profile, user));
+      navigate('/retailer', { replace: true });
+    } catch (error) {
+      setErrorMessage(error.message || 'Sign in failed. Please try again.');
+    } finally {
       setLoading(false);
-      return;
     }
-
-    setErrorMessage(
-      'Invalid credentials. Please verify your Email or Mobile Number and Password.'
-    );
-    setLoading(false);
   };
 
   const handleQuickDemoSwitch = (shop) => {
@@ -105,7 +89,7 @@ const RetailerLogin = ({ onLoginSuccess }) => {
     setIdentifier(shopIdentifier);
     setPassword('');
     setErrorMessage('');
-    setInfoMessage(`Store "${shop.shop_name}" selected. Please enter password to sign in.`);
+    setInfoMessage(`Store "${shop.shop_name}" selected. Enter its password to sign in.`);
     setTimeout(() => {
       passwordInputRef.current?.focus();
     }, 50);
@@ -140,6 +124,27 @@ const RetailerLogin = ({ onLoginSuccess }) => {
             <h2>Retailer Vendor Portal</h2>
             <p>Access your live store terminal to manage products, orders, and storefront settings</p>
           </div>
+
+          {!isAuthConfigured && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '8px',
+                background: 'rgba(234, 88, 12, 0.12)',
+                border: '1px solid rgba(234, 88, 12, 0.35)',
+                color: '#fb923c',
+                padding: '10px 14px',
+                borderRadius: '8px',
+                fontSize: '0.82rem',
+                marginBottom: '16px',
+                lineHeight: 1.45
+              }}
+            >
+              <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: '1px' }} />
+              <span>Supabase authentication is not configured, so retailer sign in is unavailable.</span>
+            </div>
+          )}
 
           {infoMessage && (
             <div
@@ -191,8 +196,10 @@ const RetailerLogin = ({ onLoginSuccess }) => {
                 placeholder="e.g., manager@store.com or +1 (555) 302-8819"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
+                autoComplete="username"
                 required
                 autoFocus
+                disabled={!isAuthConfigured || loading}
               />
               <span
                 style={{
@@ -218,7 +225,9 @@ const RetailerLogin = ({ onLoginSuccess }) => {
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
                 required
+                disabled={!isAuthConfigured || loading}
               />
             </div>
 
@@ -226,7 +235,7 @@ const RetailerLogin = ({ onLoginSuccess }) => {
               type="submit"
               className="btn-primary"
               style={{ width: '100%', justifyContent: 'center', marginTop: '12px' }}
-              disabled={loading}
+              disabled={!isAuthConfigured || loading}
             >
               <span>{loading ? 'Authenticating...' : 'Sign In to Store Terminal'}</span>
               <ArrowRight size={16} />
@@ -273,9 +282,9 @@ const RetailerLogin = ({ onLoginSuccess }) => {
 
           {/* Quick Demo Store Selector */}
           <div className="demo-selector-section">
-            <h4 style={{ margin: 0 }}>Quick Select Demo Accounts</h4>
+            <h4 style={{ margin: 0 }}>Registered Stores</h4>
             <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: '4px 0 10px 0' }}>
-              Select a boutique to prefill the login identifier.
+              Select a store to prefill its registered login identifier.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {availableShops.slice(0, 4).map((shop) => (

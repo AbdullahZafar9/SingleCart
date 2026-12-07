@@ -68,10 +68,21 @@ SingleCart is powered by **Supabase PostgreSQL** designed around multi-tenant is
 - **Row Level Security (RLS)**: Enforces public catalog discovery while strictly restricting order management and catalog mutations to authenticated store managers.
 - **SQL Migration Script**: Complete production DDL schema and security policies are maintained in [`supabase/schema.sql`](supabase/schema.sql).
 
+### Authentication & Roles
+Authentication is delegated to **Supabase Auth (GoTrue)** and enforced at the database boundary:
+- Passwords are verified server-side and never stored in application tables or `localStorage`.
+- Retailer and admin sessions are signed JWTs; every data request is authorized by Postgres RLS using `auth.uid()`.
+- Roles live in `public.profiles.role` and are read through a `SECURITY DEFINER` `is_admin()` helper (never from client-supplied metadata).
+- `/retailer` and `/admin` are session-guarded routes that re-verify the session and role on every load.
+- Retailers can sign in with either their registered email or mobile number; the phone is resolved to the account email before the password is checked.
+
+Provisioning and the one-time admin bootstrap are documented in [`supabase/schema.sql`](supabase/schema.sql).
+
 ### Hybrid Persistence Engine
-SingleCart implements an offline-first hybrid synchronization layer:
+SingleCart implements an offline-first hybrid synchronization layer for the public catalog:
 - Operates in full cloud-connected mode when Supabase credentials are configured.
 - Automatically falls back to resilient `localStorage` state with optimistic UI updates when operating offline or during evaluation without external credentials.
+- Administrative and retailer authorization **always** requires a verified Supabase session; the local fallback is never trusted for privileged access.
 
 ---
 

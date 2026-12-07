@@ -868,7 +868,8 @@
 }
 
 .app-result-badge {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -877,6 +878,7 @@
   border-radius: 8px;
   font-size: 0.82rem;
   font-weight: 600;
+  text-align: center;
 }
 
 .app-result-badge.approved {
@@ -887,6 +889,34 @@
 .app-result-badge.rejected {
   background: rgba(239, 68, 68, 0.1);
   color: #dc2626;
+}
+
+.btn-delete-app {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 8px;
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-border);
+  color: var(--admin-text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-delete-app:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #dc2626;
+}
+
+.btn-delete-app:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* ------------------------------------------------------------

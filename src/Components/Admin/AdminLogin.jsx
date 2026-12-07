@@ -1,40 +1,50 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShieldCheck, Lock, Mail, ArrowLeft, ArrowRight } from 'lucide-react';
+import { ShieldCheck, Lock, Mail, ArrowLeft, ArrowRight, AlertTriangle } from 'lucide-react';
+import {
+  isAuthConfigured,
+  signInWithPassword,
+  signOutAuth,
+  profileToAdmin
+} from '../../Services/authService';
 import '../../CSS/admin.css';
 
 const AdminLogin = ({ onLoginSuccess }) => {
   const navigate = useNavigate();
-  const [email, setEmail] = useState('furqannasir561@gmail.com');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanPass = password.trim();
+    setErrorMessage('');
 
-    const isAuthorizedEmail =
-      cleanEmail === 'furqannasir561@gmail.com' ||
-      cleanEmail === 'qazia7513@gmail.com' ||
-      cleanEmail === 'admin@singlecart.com';
-
-    const isAuthorizedPass = cleanPass === '12345678';
-
-    if (!isAuthorizedEmail || !isAuthorizedPass) {
-      setErrorMessage(
-        'Invalid executive credentials. Please enter the registered administrator email and correct password.'
-      );
+    if (!isAuthConfigured) {
+      setErrorMessage('Authentication is not configured for this deployment.');
       return;
     }
 
-    // Role verified
-    onLoginSuccess({
-      role: 'admin',
-      email: cleanEmail,
-      name: 'Global Mall Operations Master'
-    });
-    navigate('/admin');
+    setSubmitting(true);
+
+    try {
+      // Password verification and JWT issuance happen server-side (Supabase Auth).
+      const { profile, user } = await signInWithPassword({ email, password });
+
+      if (profile?.role !== 'admin') {
+        await signOutAuth();
+        setErrorMessage('This account does not have administrator access.');
+        setSubmitting(false);
+        return;
+      }
+
+      if (onLoginSuccess) onLoginSuccess(profileToAdmin(profile, user));
+      navigate('/admin', { replace: true });
+    } catch (error) {
+      setErrorMessage(error.message || 'Sign in failed. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -55,6 +65,25 @@ const AdminLogin = ({ onLoginSuccess }) => {
           <h2>Mall Executive Portal</h2>
           <p>Sign in with verified administrator credentials to provision stores and dispatch credentials</p>
         </div>
+
+        {!isAuthConfigured && (
+          <div style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '8px',
+            background: 'rgba(234, 88, 12, 0.12)',
+            border: '1px solid rgba(234, 88, 12, 0.35)',
+            color: '#fb923c',
+            padding: '10px 14px',
+            borderRadius: '8px',
+            fontSize: '0.82rem',
+            marginBottom: '16px',
+            lineHeight: 1.45
+          }}>
+            <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: '1px' }} />
+            <span>Supabase authentication is not configured, so executive sign in is unavailable.</span>
+          </div>
+        )}
 
         {errorMessage && (
           <div style={{
@@ -81,8 +110,10 @@ const AdminLogin = ({ onLoginSuccess }) => {
               className="form-input"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="e.g., furqannasir561@gmail.com"
+              placeholder="admin@singlecart.com"
+              autoComplete="username"
               required
+              disabled={!isAuthConfigured || submitting}
             />
           </div>
 
@@ -97,8 +128,10 @@ const AdminLogin = ({ onLoginSuccess }) => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your admin password"
+              autoComplete="current-password"
               required
               autoFocus
+              disabled={!isAuthConfigured || submitting}
             />
           </div>
 
@@ -106,8 +139,9 @@ const AdminLogin = ({ onLoginSuccess }) => {
             type="submit"
             className="btn-create-shop"
             style={{ width: '100%', justifyContent: 'center', marginTop: '14px', padding: '12px' }}
+            disabled={!isAuthConfigured || submitting}
           >
-            <span>Access Command Center</span>
+            <span>{submitting ? 'Verifying…' : 'Access Command Center'}</span>
             <ArrowRight size={16} />
           </button>
         </form>

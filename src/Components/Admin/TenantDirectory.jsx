@@ -14,6 +14,7 @@ import {
   Plus
 } from 'lucide-react';
 import { deleteShop } from '../../Data/mallStore';
+import { reauthenticateAdmin } from '../../Services/authService';
 
 const TenantDirectory = ({ shops = [], onShopDeleted, onOpenCreateModal }) => {
   const navigate = useNavigate();
@@ -41,9 +42,17 @@ const TenantDirectory = ({ shops = [], onShopDeleted, onOpenCreateModal }) => {
     if (!shopToDelete) return;
 
     const pass = adminPassword.trim();
-    // Validate admin password
-    if (pass !== '12345678') {
-      setPasswordError('Authorization failed: Incorrect administrator password.');
+    setPasswordError('');
+
+    // Re-verify the signed-in administrator's real password with Supabase.
+    try {
+      await reauthenticateAdmin(pass);
+    } catch (authError) {
+      setPasswordError(
+        authError.message === 'Incorrect email or password.'
+          ? 'Authorization failed: Incorrect administrator password.'
+          : authError.message || 'Authorization failed.'
+      );
       return;
     }
 

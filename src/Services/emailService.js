@@ -1,5 +1,6 @@
 import emailjs from '@emailjs/browser';
-import { supabase, isSupabaseConfigured } from '../supabaseClient';
+import { createClient } from '@supabase/supabase-js';
+import { isSupabaseConfigured } from '../supabaseClient';
 
 export const isEmailJSConfigured = Boolean(
   process.env.REACT_APP_EMAILJS_SERVICE_ID &&
@@ -53,26 +54,57 @@ Administrator Email: ${adminEmail}
 
   let emailjsSent = false;
   let supabaseSent = false;
+  let supabaseUserId = null;
+  let supabaseError = null;
 
-  // 1. Try Supabase Auth SignUp / User Registration if available
-  if (isSupabaseConfigured && supabase) {
+  // 1. Create the retailer's Supabase Auth account.
+  // A throwaway client is used so the administrator's active session is not
+  // replaced (signUp creates a session when email confirmation is disabled).
+  if (isSupabaseConfigured) {
     try {
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password: password,
+      const provisioningClient = createClient(
+        process.env.REACT_APP_SUPABASE_URL,
+        process.env.REACT_APP_SUPABASE_ANON_KEY,
+        {
+          auth: {
+            persistSession: false,
+            autoRefreshToken: false,
+            detectSessionInUrl: false
+          }
+        }
+      );
+
+      const { data, error } = await provisioningClient.auth.signUp({
+        email: email.trim().toLowerCase(),
+        password,
         options: {
           data: {
             shop_name: storeName,
-            phone: phone,
-            role: 'retailer',
+            phone,
             provisioned_by: adminEmail
           }
         }
       });
+
       if (!error && data?.user) {
-        supabaseSent = true;
+        // Supabase returns the existing user with an empty identities array when
+        // the address is already registered; never overwrite that profile.
+        const isNewUser = Array.isArray(data.user.identities)
+          ? data.user.identities.length > 0
+          : true;
+
+        if (isNewUser) {
+          supabaseSent = true;
+          supabaseUserId = data.user.id;
+        } else {
+          supabaseError = 'An account with this email already exists.';
+        }
+      } else if (error) {
+        supabaseError = error.message;
+        console.warn('Supabase Auth provisioning failed:', error.message);
       }
     } catch (err) {
+      supabaseError = err?.message || 'Unknown provisioning error';
       console.warn('Supabase Auth invite attempt:', err);
     }
   }
@@ -82,7 +114,10 @@ Administrator Email: ${adminEmail}
   const emailjsTemplateId = process.env.REACT_APP_EMAILJS_TEMPLATE_ID;
   const emailjsPublicKey = process.env.REACT_APP_EMAILJS_PUBLIC_KEY;
 
-  if (emailjsServiceId && emailjsTemplateId && emailjsPublicKey) {
+  // Only send credentials if there is a working login account to use them with.
+  const canSendCredentials = !isSupabaseConfigured || supabaseSent;
+
+  if (canSendCredentials && emailjsServiceId && emailjsTemplateId && emailjsPublicKey) {
     try {
       const res = await emailjs.send(
         emailjsServiceId,
@@ -124,6 +159,8 @@ Administrator Email: ${adminEmail}
     success: true,
     emailjsSent,
     supabaseSent,
+    supabaseUserId,
+    supabaseError,
     adminEmail,
     storeName,
     department,

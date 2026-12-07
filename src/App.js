@@ -11,6 +11,16 @@ import RetailerLogin from './Components/Retailer/RetailerLogin';
 import RetailerDashboard from './Components/Retailer/RetailerDashboard';
 import AdminLogin from './Components/Admin/AdminLogin';
 import AdminDashboard from './Components/Admin/AdminDashboard';
+import { RequireAdmin, RequireRetailer } from './Components/Shared/RouteGuards';
+import {
+  isAuthConfigured,
+  ensureProfile,
+  signOutAuth,
+  subscribeToAuth,
+  profileToAdmin,
+  profileToRetailer
+} from './Services/authService';
+import { supabase } from './supabaseClient';
 import './CSS/App.css';
 import './CSS/mall.css';
 
@@ -68,25 +78,10 @@ function App() {
     }
   });
 
-  // Active Retailer state
-  const [currentRetailer, setCurrentRetailer] = useState(() => {
-    try {
-      const saved = localStorage.getItem('sc_active_retailer');
-      return saved ? JSON.parse(saved) : null;
-    } catch (e) {
-      return null;
-    }
-  });
-
-  // Admin user state
-  const [adminUser, setAdminUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('sc_admin_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch (e) {
-      return null;
-    }
-  });
+  // Authoritative auth state is derived from the Supabase session, never localStorage.
+  const [authHydrated, setAuthHydrated] = useState(false);
+  const [currentRetailer, setCurrentRetailer] = useState(null);
+  const [adminUser, setAdminUser] = useState(null);
 
   // Real-time session liked items / favorites
   const [favorites, setFavorites] = useState(() => {
@@ -116,6 +111,64 @@ function App() {
       sessionStorage.setItem('sc_session_liked_items', JSON.stringify(favorites));
     } catch (e) {}
   }, [favorites]);
+
+  // Restore the verified Supabase session on load and keep state in sync with it.
+  useEffect(() => {
+    if (!isAuthConfigured || !supabase) {
+      setAuthHydrated(true);
+      return undefined;
+    }
+
+    let active = true;
+
+    const applySession = async (session) => {
+      if (!session?.user) {
+        if (active) {
+          setCurrentRetailer(null);
+          setAdminUser(null);
+        }
+        return;
+      }
+
+      try {
+        const profile = await ensureProfile(session.user);
+        if (!active) return;
+
+        if (profile?.role === 'admin') {
+          setAdminUser(profileToAdmin(profile, session.user));
+          setCurrentRetailer(null);
+        } else {
+          setCurrentRetailer(profileToRetailer(profile, session.user));
+          setAdminUser(null);
+        }
+      } catch (error) {
+        console.warn('Could not hydrate profile for session:', error);
+        if (active) {
+          setCurrentRetailer(null);
+          setAdminUser(null);
+        }
+      }
+    };
+
+    supabase.auth
+      .getSession()
+      .then(({ data }) => applySession(data?.session))
+      .catch((error) => console.warn('Session restore failed:', error))
+      .finally(() => {
+        if (active) setAuthHydrated(true);
+      });
+
+    const unsubscribe = subscribeToAuth((event, session) => {
+      if (event === 'INITIAL_SESSION') return;
+      // Defer Supabase calls out of the auth callback to avoid deadlocks.
+      setTimeout(() => applySession(session), 0);
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
 
   const handleToggleFavorite = (product, shop) => {
     setFavorites((prev) => {
@@ -171,31 +224,23 @@ function App() {
   };
 
   const handleRetailerLogin = (retailer) => {
+    setAdminUser(null);
     setCurrentRetailer(retailer);
-    try {
-      localStorage.setItem('sc_active_retailer', JSON.stringify(retailer));
-    } catch (e) {}
   };
 
-  const handleRetailerLogout = () => {
+  const handleRetailerLogout = async () => {
     setCurrentRetailer(null);
-    try {
-      localStorage.removeItem('sc_active_retailer');
-    } catch (e) {}
+    await signOutAuth();
   };
 
   const handleAdminLogin = (user) => {
+    setCurrentRetailer(null);
     setAdminUser(user);
-    try {
-      localStorage.setItem('sc_admin_user', JSON.stringify(user));
-    } catch (e) {}
   };
 
-  const handleAdminLogout = () => {
+  const handleAdminLogout = async () => {
     setAdminUser(null);
-    try {
-      localStorage.removeItem('sc_admin_user');
-    } catch (e) {}
+    await signOutAuth();
   };
 
   return (
@@ -288,10 +333,12 @@ function App() {
           <Route
             path="/retailer"
             element={
-              <RetailerDashboard
-                currentRetailer={currentRetailer}
-                onLogout={handleRetailerLogout}
-              />
+              <RequireRetailer hydrated={authHydrated} user={currentRetailer}>
+                <RetailerDashboard
+                  currentRetailer={currentRetailer}
+                  onLogout={handleRetailerLogout}
+                />
+              </RequireRetailer>
             }
           />
 
@@ -303,10 +350,12 @@ function App() {
           <Route
             path="/admin"
             element={
-              <AdminDashboard
-                adminUser={adminUser}
-                onLogout={handleAdminLogout}
-              />
+              <RequireAdmin hydrated={authHydrated} user={adminUser}>
+                <AdminDashboard
+                  adminUser={adminUser}
+                  onLogout={handleAdminLogout}
+                />
+              </RequireAdmin>
             }
           />
 

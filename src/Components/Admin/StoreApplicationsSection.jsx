@@ -10,16 +10,40 @@ import {
   Search,
   Layers,
   Sparkles,
-  AlertCircle
+  AlertCircle,
+  Trash2
 } from 'lucide-react';
 
 const StoreApplicationsSection = ({
   applications = [],
   onApproveApplication,
-  onDeclineApplication
+  onDeclineApplication,
+  onDeleteApplication
 }) => {
   const [filterStatus, setFilterStatus] = useState('Pending'); // 'All' | 'Pending' | 'Approved' | 'Rejected'
   const [searchQuery, setSearchQuery] = useState('');
+  const [deletingId, setDeletingId] = useState(null);
+
+  const handleDelete = async (app) => {
+    const status = (app.status || 'Pending').toLowerCase();
+
+    if (status === 'pending') return;
+
+    if (
+      !window.confirm(
+        `Delete the ${status === 'approved' ? 'approved' : 'declined'} application for "${app.store_name}"?\n\nThis removes the application record only. The storefront account is not affected.`
+      )
+    ) {
+      return;
+    }
+
+    setDeletingId(app.id);
+    try {
+      await onDeleteApplication?.(app.id);
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   // Filtering
   const filtered = applications.filter((app) => {
@@ -220,16 +244,31 @@ const StoreApplicationsSection = ({
                         <span>Decline</span>
                       </button>
                     </>
-                  ) : status === 'approved' ? (
-                    <div className="app-result-badge approved">
-                      <CheckCircle size={15} />
-                      <span>Store provisioned and operational in the Virtual Mall</span>
-                    </div>
                   ) : (
-                    <div className="app-result-badge rejected">
-                      <XCircle size={15} />
-                      <span>Application was declined</span>
-                    </div>
+                    <>
+                      {status === 'approved' ? (
+                        <div className="app-result-badge approved">
+                          <CheckCircle size={15} />
+                          <span>Store provisioned and operational in the Virtual Mall</span>
+                        </div>
+                      ) : (
+                        <div className="app-result-badge rejected">
+                          <XCircle size={15} />
+                          <span>Application was declined</span>
+                        </div>
+                      )}
+
+                      <button
+                        type="button"
+                        className="btn-delete-app"
+                        title="Delete this application record"
+                        disabled={deletingId === app.id}
+                        onClick={() => handleDelete(app)}
+                      >
+                        <Trash2 size={15} />
+                        <span>{deletingId === app.id ? 'Deleting...' : 'Delete'}</span>
+                      </button>
+                    </>
                   )}
                 </div>
               </div>

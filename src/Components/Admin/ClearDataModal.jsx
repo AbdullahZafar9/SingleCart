@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { AlertTriangle, Trash2, Calendar, Lock, X, CheckCircle2 } from 'lucide-react';
 import { deleteOrdersByDateRange } from '../../Data/mallStore';
+import { reauthenticateAdmin } from '../../Services/authService';
 
 const ClearDataModal = ({ isOpen, onClose, orders = [], onDataCleared }) => {
   const [clearScope, setClearScope] = useState('today'); // 'today' | 'range'
@@ -66,9 +67,17 @@ const ClearDataModal = ({ isOpen, onClose, orders = [], onDataCleared }) => {
   const handleConfirmPurge = async (e) => {
     e.preventDefault();
     const cleanPass = adminPassword.trim();
+    setPasswordError('');
 
-    if (cleanPass !== '12345678') {
-      setPasswordError('Authorization failed: Incorrect administrator password.');
+    // Re-verify the signed-in administrator's real password with Supabase.
+    try {
+      await reauthenticateAdmin(cleanPass);
+    } catch (authError) {
+      setPasswordError(
+        authError.message === 'Incorrect email or password.'
+          ? 'Authorization failed: Incorrect administrator password.'
+          : authError.message || 'Authorization failed.'
+      );
       return;
     }
 

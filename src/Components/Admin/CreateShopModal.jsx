@@ -6,15 +6,27 @@ import {
   Mail,
   Lock,
   Layers,
-  CheckCircle,
   Copy,
   Check,
   ShieldCheck,
-  Send,
-  Sparkles
+  Send
 } from 'lucide-react';
 import { createShop, updateStoreApplicationStatus } from '../../Data/mallStore';
 import { sendRetailerCredentialsEmail } from '../../Services/emailService';
+import { isAuthConfigured } from '../../Services/authService';
+
+const generateTempPassword = () => {
+  const bytes = new Uint8Array(12);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  const token = Array.from(bytes, (byte) => byte.toString(36).padStart(2, '0'))
+    .join('')
+    .slice(0, 14);
+  return `Sc!${token}`;
+};
 
 const DEPARTMENT_OPTIONS = [
   { id: 'fashion', name: 'Fashion & Apparel' },
@@ -33,9 +45,10 @@ const CreateShopModal = ({ isOpen, onClose, onShopCreated, initialData = null })
   const [customDepartment, setCustomDepartment] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('Qazi@9999');
+  const [password, setPassword] = useState(() => generateTempPassword());
   const [description, setDescription] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [successData, setSuccessData] = useState(null);
   const [copied, setCopied] = useState(false);
 
@@ -65,9 +78,10 @@ const CreateShopModal = ({ isOpen, onClose, onShopCreated, initialData = null })
     setCustomDepartment('');
     setPhone('');
     setEmail('');
-    setPassword('Qazi@9999');
+    setPassword(generateTempPassword());
     setDescription('');
     setIsSubmitting(false);
+    setSubmitError('');
     setSuccessData(null);
     setCopied(false);
     onClose();
@@ -107,30 +121,41 @@ Log in using either your Email or Mobile Number.`;
       ? effectiveDepartment.toLowerCase().replace(/[^a-z0-9]/g, '-') || 'general'
       : (DEPARTMENT_OPTIONS.find((d) => d.name === selectedDeptOption)?.id || 'fashion');
 
-    try {
-      // 1. Create shop in persistent store
-      const newShop = await createShop({
-        shop_name: shopName.trim(),
-        department: effectiveDepartment,
-        category: categorySlug,
-        location_in_mall: 'Verified Online Store',
-        phone: phone.trim(),
-        email: email.trim().toLowerCase(),
-        password: password.trim(),
-        description: description.trim() || 'Curated official brand store inside SingleCart Digital Mall.',
-        accent_color: '#3b82f6',
-        delivery_estimated: '1-3 Business Days'
-      });
+    setSubmitError('');
 
-      // 2. Dispatch real email with credentials
+    try {
+      // 1. Create the Supabase Auth account first. The auth trigger creates the
+      //    profile row, and this returns the user id the storefront is bound to.
       const emailResult = await sendRetailerCredentialsEmail({
-        storeName: newShop.shop_name,
+        storeName: shopName.trim(),
         department: effectiveDepartment,
         email: email.trim(),
         phone: phone.trim(),
         password: password.trim(),
         loginUrl: `${window.location.origin}/retailer/login`,
         adminEmail: 'furqannasir561@gmail.com'
+      });
+
+      if (isAuthConfigured && !emailResult.supabaseSent) {
+        throw new Error(
+          emailResult.supabaseError
+            ? `Could not create the retailer login: ${emailResult.supabaseError}`
+            : 'Could not create the retailer login account.'
+        );
+      }
+
+      // 2. Persist the storefront profile (upsert enriches the trigger-created row)
+      const newShop = await createShop({
+        id: emailResult.supabaseUserId || undefined,
+        shop_name: shopName.trim(),
+        department: effectiveDepartment,
+        category: categorySlug,
+        location_in_mall: 'Verified Online Store',
+        phone: phone.trim(),
+        email: email.trim().toLowerCase(),
+        description: description.trim() || 'Curated official brand store inside SingleCart Digital Mall.',
+        accent_color: '#3b82f6',
+        delivery_estimated: '1-3 Business Days'
       });
 
       // 3. If tied to an application, mark application as Approved
@@ -153,6 +178,7 @@ Log in using either your Email or Mobile Number.`;
       if (onShopCreated) onShopCreated(newShop);
     } catch (err) {
       console.error('Failed to provision storefront:', err);
+      setSubmitError(err.message || 'Failed to provision the storefront. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -179,42 +205,6 @@ Log in using either your Email or Mobile Number.`;
 
         {successData ? (
           <div className="modal-body" style={{ padding: '24px' }}>
-            {successData.emailResult?.emailjsSent ? (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '16px 18px',
-                  borderRadius: '12px',
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  border: '1px solid rgba(16, 185, 129, 0.3)',
-                  color: '#10b981',
-                  marginBottom: '16px'
-                }}
-              >
-                <CheckCircle size={26} style={{ flexShrink: 0 }} />
-                <div>
-                  <strong style={{ display: 'block', fontSize: '0.96rem', color: '#059669' }}>
-                    ✓ Credentials Email Sent Automatically in Background!
-                  </strong>
-                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                    Dispatched directly to <strong>{successData.email}</strong> silently without opening any tabs.
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div className="admin-warning-card">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '700', fontSize: '0.94rem' }}>
-                  <Sparkles size={18} />
-                  <span>Storefront Created & Credentials Ready</span>
-                </div>
-                <p style={{ fontSize: '0.82rem', margin: '8px 0 0', lineHeight: 1.5 }}>
-                  Retailer login is active. For <strong>100% automated background email sending</strong> without opening Gmail, add your 3 free EmailJS keys to <code>.env</code>.
-                </p>
-              </div>
-            )}
-
             <div className="admin-creds-card">
 
               <div className="creds-row">
@@ -394,7 +384,7 @@ Log in using either your Email or Mobile Number.`;
                 <div className="form-group">
                   <label className="form-label">
                     <Lock size={13} style={{ display: 'inline', marginRight: '6px' }} />
-                    Initial Password
+                    Temporary Password
                   </label>
                   <input
                     type="text"
@@ -418,6 +408,23 @@ Log in using either your Email or Mobile Number.`;
                 />
               </div>
             </div>
+
+            {submitError && (
+              <div
+                style={{
+                  background: 'rgba(244, 63, 94, 0.12)',
+                  border: '1px solid rgba(244, 63, 94, 0.3)',
+                  color: '#fb7185',
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  fontSize: '0.82rem',
+                  marginBottom: '12px',
+                  lineHeight: 1.45
+                }}
+              >
+                {submitError}
+              </div>
+            )}
 
             <div className="modal-footer">
               <button

@@ -81,22 +81,6 @@ export const initializeLocalStorage = () => {
 
   if (!localStorage.getItem(STORAGE_KEYS.SHOPS)) {
     setStoredList(STORAGE_KEYS.SHOPS, INITIAL_SHOPS);
-  } else {
-    // Migration: ensure all builtin initial shops have password "Qazi@9999"
-    try {
-      const existing = getStoredList(STORAGE_KEYS.SHOPS, INITIAL_SHOPS);
-      let changed = false;
-      const updated = existing.map((s) => {
-        if (s.id && String(s.id).startsWith('retailer-') && s.password !== 'Qazi@9999') {
-          changed = true;
-          return { ...s, password: 'Qazi@9999' };
-        }
-        return s;
-      });
-      if (changed) {
-        setStoredList(STORAGE_KEYS.SHOPS, updated);
-      }
-    } catch (e) {}
   }
   if (!localStorage.getItem(STORAGE_KEYS.PRODUCTS)) {
     setStoredList(STORAGE_KEYS.PRODUCTS, INITIAL_PRODUCTS);
@@ -133,6 +117,8 @@ export const getShopByIdSync = (shopId) => {
 };
 
 export const getShops = async () => {
+  const localShops = getShopsSync();
+
   if (isSupabaseConfigured && supabase) {
     try {
       const { data, error } = await withTimeout(
@@ -141,14 +127,22 @@ export const getShops = async () => {
           .select('*')
           .order('created_at', { ascending: false })
       );
-      if (!error && data && data.length > 0) {
-        return data;
+
+      if (!error && Array.isArray(data)) {
+        // The admin profile is not a storefront; keep it out of the mall directory.
+        const remoteShops = data.filter((profile) => profile.role !== 'admin');
+        const remoteIds = new Set(remoteShops.map((shop) => String(shop.id)));
+        // Always keep the seeded demo storefronts so the mall is never empty,
+        // while showing every real store provisioned through Supabase.
+        const demoShops = localShops.filter((shop) => !remoteIds.has(String(shop.id)));
+        return [...remoteShops, ...demoShops];
       }
     } catch (err) {
       console.warn('Falling back to local shops:', err);
     }
   }
-  return getShopsSync();
+
+  return localShops;
 };
 
 export const getShopById = async (shopId) => {
@@ -191,7 +185,7 @@ export const createShop = async (shopData) => {
     'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1600&auto=format&fit=crop&q=80';
 
   const newShop = {
-    id: shopData.id || `retailer-${Date.now()}`,
+    id: shopData.id || generateUUID(),
     shop_name: shopData.shop_name.trim(),
     category: shopData.category || 'general',
     department: shopData.department || 'General Store',
@@ -200,7 +194,7 @@ export const createShop = async (shopData) => {
     location_in_mall: 'Verified Online Store',
     phone: shopData.phone || '+1 (555) 000-0000',
     email: (shopData.email || '').trim().toLowerCase(),
-    password: shopData.password || 'Qazi@9999',
+    role: 'retailer',
     description: shopData.description || 'Welcome to our verified official online storefront.',
     logo_url: shopData.logo_url || brandSvgLogo,
     banner_url: defaultBanner,
@@ -214,20 +208,26 @@ export const createShop = async (shopData) => {
   const updatedShops = [newShop, ...currentShops];
   setStoredList(STORAGE_KEYS.SHOPS, updatedShops);
 
-  // Supabase sync
-  if (isSupabaseConfigured && supabase) {
+  // Supabase sync (the auth trigger may have already created the profile row,
+  // so upsert to enrich it rather than failing on a duplicate key).
+  if (isSupabaseConfigured && supabase && isValidUUID(newShop.id)) {
     try {
       await withTimeout(
-        supabase.from('profiles').insert([
-          {
-            id: newShop.id,
-            shop_name: newShop.shop_name,
-            role: 'retailer',
-            category: newShop.category,
-            description: newShop.description,
-            banner_url: newShop.banner_url
-          }
-        ])
+        supabase.from('profiles').upsert(
+          [
+            {
+              id: newShop.id,
+              shop_name: newShop.shop_name,
+              role: 'retailer',
+              category: newShop.category,
+              description: newShop.description,
+              banner_url: newShop.banner_url,
+              email: newShop.email,
+              phone: newShop.phone
+            }
+          ],
+          { onConflict: 'id' }
+        )
       );
     } catch (e) {
       console.warn('Supabase shop insert fallback:', e);
@@ -245,7 +245,7 @@ export const updateShop = async (shopId, updates) => {
   const currentShops = getStoredList(STORAGE_KEYS.SHOPS, INITIAL_SHOPS);
   let updatedShop = null;
 
-  const updatedShops = currentShops.map((shop) => {
+  let updatedShops = currentShops.map((shop) => {
     if (String(shop.id) === String(shopId)) {
       updatedShop = { ...shop, ...updates };
       return updatedShop;
@@ -253,29 +253,37 @@ export const updateShop = async (shopId, updates) => {
     return shop;
   });
 
-  if (updatedShop) {
-    setStoredList(STORAGE_KEYS.SHOPS, updatedShops);
+  // A shop provisioned on another device may only exist in Supabase, so seed
+  // the local cache from the incoming changes instead of silently doing nothing.
+  if (!updatedShop) {
+    updatedShop = { id: shopId, ...updates };
+    updatedShops = [updatedShop, ...currentShops];
+  }
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await withTimeout(
-          supabase
-            .from('profiles')
-            .update({
-              shop_name: updatedShop.shop_name,
-              banner_url: updatedShop.banner_url,
-              description: updatedShop.description
-            })
-            .eq('id', shopId)
-        );
-      } catch (e) {
-        console.warn('Supabase shop update fallback:', e);
-      }
-    }
+  setStoredList(STORAGE_KEYS.SHOPS, updatedShops);
 
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('sc:shops_updated', { detail: updatedShop }));
+  if (isSupabaseConfigured && supabase && isValidUUID(shopId)) {
+    try {
+      await withTimeout(
+        supabase
+          .from('profiles')
+          .update({
+            shop_name: updatedShop.shop_name,
+            banner_url: updatedShop.banner_url,
+            description: updatedShop.description,
+            category: updatedShop.category,
+            email: updatedShop.email,
+            phone: updatedShop.phone
+          })
+          .eq('id', shopId)
+      );
+    } catch (e) {
+      console.warn('Supabase shop update fallback:', e);
     }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('sc:shops_updated', { detail: updatedShop }));
   }
 
   return updatedShop;
@@ -292,7 +300,7 @@ export const deleteShop = async (shopId) => {
   setStoredList(STORAGE_KEYS.PRODUCTS, updatedProducts);
 
   // Supabase sync if enabled
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured && supabase && isValidUUID(shopId)) {
     try {
       await withTimeout(
         supabase.from('products').delete().eq('retailer_id', shopId)
@@ -317,38 +325,6 @@ export const normalizePhone = (phoneStr) => {
   return String(phoneStr).replace(/\D/g, '');
 };
 
-export const findShopByCredentials = (identifier, password) => {
-  if (!identifier || !password || !password.trim()) return null;
-  const cleanId = String(identifier).trim().toLowerCase();
-  const cleanPhone = normalizePhone(identifier);
-  const cleanPass = password.trim();
-  const shops = getStoredList(STORAGE_KEYS.SHOPS, INITIAL_SHOPS);
-
-  const matched = shops.find((s) => {
-    const shopEmail = (s.email || '').toLowerCase().trim();
-    const shopPhone = normalizePhone(s.phone);
-    const shopName = (s.shop_name || '').toLowerCase().trim();
-
-    const matchesEmail = shopEmail && shopEmail === cleanId;
-    const matchesPhone =
-      cleanPhone.length >= 7 &&
-      shopPhone &&
-      (shopPhone === cleanPhone ||
-        shopPhone.endsWith(cleanPhone) ||
-        cleanPhone.endsWith(shopPhone));
-    const matchesName = shopName && shopName === cleanId;
-
-    if (matchesEmail || matchesPhone || matchesName) {
-      const isBuiltin = s.id && String(s.id).startsWith('retailer-');
-      const expectedPassword = isBuiltin ? 'Qazi@9999' : (s.password || 'Qazi@9999');
-      return expectedPassword === cleanPass;
-    }
-    return false;
-  });
-
-  return matched || null;
-};
-
 // ==========================================
 // 2. PRODUCTS & INVENTORY (SYNC & ASYNC)
 // ==========================================
@@ -362,22 +338,30 @@ export const getProductsSync = (retailerId = null) => {
 };
 
 export const getProducts = async (retailerId = null) => {
-  if (isSupabaseConfigured && supabase) {
+  const localProducts = getProductsSync(retailerId);
+
+  // Demo storefronts use non-UUID ids, so there is nothing to query remotely.
+  if (isSupabaseConfigured && supabase && (!retailerId || isValidUUID(retailerId))) {
     try {
       let query = supabase.from('products').select('*').order('created_at', { ascending: false });
       if (retailerId) {
         query = query.eq('retailer_id', retailerId);
       }
       const { data, error } = await withTimeout(query);
-      if (!error && data && data.length > 0) {
-        return data;
+
+      if (!error && Array.isArray(data)) {
+        const remoteIds = new Set(data.map((product) => String(product.id)));
+        const localOnly = localProducts.filter(
+          (product) => !remoteIds.has(String(product.id))
+        );
+        return [...data, ...localOnly];
       }
     } catch (e) {
       console.warn('Falling back to local products:', e);
     }
   }
 
-  return getProductsSync(retailerId);
+  return localProducts;
 };
 
 export const saveProduct = async (productData) => {
@@ -409,13 +393,31 @@ export const saveProduct = async (productData) => {
   }
   setStoredList(STORAGE_KEYS.PRODUCTS, updatedProds);
 
-  // Supabase update
-  if (isSupabaseConfigured && supabase) {
+  // Supabase sync (demo stores are local-only; their retailer ids are not UUIDs)
+  if (isSupabaseConfigured && supabase && isValidUUID(formattedProduct.retailer_id)) {
     try {
-      if (isEditing) {
-        await withTimeout(supabase.from('products').update(formattedProduct).eq('id', productId));
+      const remoteIdIsNumeric = /^\d+$/.test(String(productId));
+
+      if (isEditing && remoteIdIsNumeric) {
+        await withTimeout(
+          supabase.from('products').update(formattedProduct).eq('id', productId)
+        );
       } else {
-        await withTimeout(supabase.from('products').insert([formattedProduct]));
+        // products.id is a BIGINT identity column, so let Postgres assign it.
+        const { id, ...payload } = formattedProduct;
+        const { data, error } = await withTimeout(
+          supabase.from('products').insert([payload]).select().maybeSingle()
+        );
+
+        if (!error && data?.id) {
+          formattedProduct.id = data.id;
+          const refreshed = getStoredList(STORAGE_KEYS.PRODUCTS, INITIAL_PRODUCTS).map((p) =>
+            String(p.id) === String(productId) ? { ...p, id: data.id } : p
+          );
+          setStoredList(STORAGE_KEYS.PRODUCTS, refreshed);
+        } else if (error) {
+          console.warn('Supabase product insert fallback:', error.message);
+        }
       }
     } catch (e) {
       console.warn('Supabase product save fallback:', e);
@@ -447,7 +449,7 @@ export const toggleProductStock = async (productId, inStock) => {
   });
   setStoredList(STORAGE_KEYS.PRODUCTS, updatedProds);
 
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured && supabase && /^\d+$/.test(String(productId))) {
     try {
       await withTimeout(supabase.from('products').update({ in_stock: inStock }).eq('id', productId));
     } catch (e) {}
@@ -463,7 +465,7 @@ export const deleteProduct = async (productId) => {
   const updatedProds = currentProds.filter((p) => String(p.id) !== String(productId));
   setStoredList(STORAGE_KEYS.PRODUCTS, updatedProds);
 
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured && supabase && /^\d+$/.test(String(productId))) {
     try {
       await withTimeout(supabase.from('products').delete().eq('id', productId));
     } catch (e) {}
@@ -479,26 +481,31 @@ export const deleteProduct = async (productId) => {
 // ==========================================
 
 export const getOrders = async (retailerId = null) => {
-  if (isSupabaseConfigured && supabase) {
+  const allLocalOrders = getStoredList(STORAGE_KEYS.ORDERS, INITIAL_ORDERS);
+  const localOrders = retailerId
+    ? allLocalOrders.filter((o) => String(o.retailer_id) === String(retailerId))
+    : allLocalOrders;
+
+  // Demo storefronts use non-UUID ids, so their orders are local-only.
+  if (isSupabaseConfigured && supabase && (!retailerId || isValidUUID(retailerId))) {
     try {
       let query = supabase.from('orders').select('*').order('created_at', { ascending: false });
       if (retailerId) {
         query = query.eq('retailer_id', retailerId);
       }
       const { data, error } = await withTimeout(query);
-      if (!error && data && data.length > 0) {
-        return data;
+
+      if (!error && Array.isArray(data)) {
+        const remoteIds = new Set(data.map((order) => String(order.id)));
+        const localOnly = localOrders.filter((order) => !remoteIds.has(String(order.id)));
+        return [...data, ...localOnly];
       }
     } catch (e) {
       console.warn('Falling back to local orders:', e);
     }
   }
 
-  const allOrders = getStoredList(STORAGE_KEYS.ORDERS, INITIAL_ORDERS);
-  if (retailerId) {
-    return allOrders.filter((o) => String(o.retailer_id) === String(retailerId));
-  }
-  return allOrders;
+  return localOrders;
 };
 
 export const placeOrder = async (orderData) => {
@@ -528,24 +535,39 @@ export const placeOrder = async (orderData) => {
     localStorage.setItem('sc_last_order', JSON.stringify(newOrder));
   } catch (e) {}
 
-  // Supabase save with fallback for existing tables
-  if (isSupabaseConfigured && supabase) {
+  // Supabase save only for real (UUID-backed) storefronts. Demo shops stay local.
+  if (isSupabaseConfigured && supabase && isValidUUID(newOrder.retailer_id)) {
     try {
+      const { id, ...orderPayload } = newOrder;
+      let inserted = null;
+
       const { data, error } = await withTimeout(
-        supabase.from('orders').insert([newOrder]).select()
+        supabase.from('orders').insert([orderPayload]).select()
       );
+
       if (!error && data && data[0]) {
-        newOrder.id = data[0].id;
+        inserted = data[0];
       } else if (error) {
         // Retry without delivery_otp if column has not been added to Supabase yet
         console.warn('Supabase place order retrying without delivery_otp column:', error.message);
-        const { delivery_otp, ...fallbackOrder } = newOrder;
+        const { delivery_otp, ...fallbackOrder } = orderPayload;
         const { data: retryData } = await withTimeout(
           supabase.from('orders').insert([fallbackOrder]).select()
         );
         if (retryData && retryData[0]) {
-          newOrder.id = retryData[0].id;
+          inserted = retryData[0];
         }
+      }
+
+      if (inserted) {
+        newOrder.id = inserted.id;
+        const syncedOrders = getStoredList(STORAGE_KEYS.ORDERS, INITIAL_ORDERS).map((order) =>
+          String(order.id) === String(orderId) ? { ...order, id: inserted.id } : order
+        );
+        setStoredList(STORAGE_KEYS.ORDERS, syncedOrders);
+        try {
+          localStorage.setItem('sc_last_order', JSON.stringify(newOrder));
+        } catch (e) {}
       }
     } catch (e) {
       console.warn('Supabase place order fallback:', e);

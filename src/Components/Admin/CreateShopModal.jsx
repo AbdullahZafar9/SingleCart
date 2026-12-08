@@ -9,7 +9,9 @@ import {
   Copy,
   Check,
   ShieldCheck,
-  Send
+  Send,
+  AlertTriangle,
+  CheckCircle2
 } from 'lucide-react';
 import { createShop, updateStoreApplicationStatus } from '../../Data/mallStore';
 import { sendRetailerCredentialsEmail } from '../../Services/emailService';
@@ -184,6 +186,9 @@ Log in using either your Email or Mobile Number.`;
     }
   };
 
+  const credentialsEmailSent = Boolean(successData?.emailResult?.emailjsSent);
+  const credentialsEmailConfigured = Boolean(successData?.emailResult?.emailjsConfigured);
+
   return (
     <div className="modal-backdrop" onClick={handleResetAndClose}>
       <div className="modal-dialog" style={{ maxWidth: '560px' }} onClick={(e) => e.stopPropagation()}>
@@ -235,6 +240,49 @@ Log in using either your Email or Mobile Number.`;
               </div>
             </div>
 
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '8px',
+                marginTop: '14px',
+                padding: '10px 14px',
+                borderRadius: '8px',
+                fontSize: '0.82rem',
+                lineHeight: 1.45,
+                background: credentialsEmailSent
+                  ? 'rgba(16, 185, 129, 0.12)'
+                  : 'rgba(234, 88, 12, 0.12)',
+                border: credentialsEmailSent
+                  ? '1px solid rgba(16, 185, 129, 0.3)'
+                  : '1px solid rgba(234, 88, 12, 0.35)',
+                color: credentialsEmailSent ? '#10b981' : '#f59e0b'
+              }}
+            >
+              {credentialsEmailSent ? (
+                <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: '1px' }} />
+              ) : (
+                <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: '1px' }} />
+              )}
+              <span>
+                {credentialsEmailSent ? (
+                  <>
+                    Credentials email sent to <strong>{successData.email}</strong>.
+                  </>
+                ) : credentialsEmailConfigured ? (
+                  <>
+                    Automatic email delivery failed. Use <strong>Send via Gmail</strong> or copy the
+                    credentials below.
+                  </>
+                ) : (
+                  <>
+                    Automatic email is not configured for this deployment. Use{' '}
+                    <strong>Send via Gmail</strong> or copy the credentials below.
+                  </>
+                )}
+              </span>
+            </div>
+
             <div className="admin-info-card">
               <ShieldCheck size={18} style={{ flexShrink: 0 }} />
               <span>
@@ -242,25 +290,26 @@ Log in using either your Email or Mobile Number.`;
               </span>
             </div>
 
-            <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
+            <div style={{ display: 'flex', gap: '10px', marginTop: '16px', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="btn-secondary"
                 onClick={handleCopyCredentials}
-                style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '6px' }}
+                style={{ flex: 1, minWidth: '180px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '6px' }}
               >
                 {copied ? <Check size={16} color="#10b981" /> : <Copy size={16} />}
                 <span>{copied ? 'Copied to Clipboard!' : 'Copy Credentials'}</span>
               </button>
 
-              {successData.emailResult?.mailtoLink && (
+              {successData.emailResult?.gmailComposeUrl && (
                 <a
-                  href={successData.emailResult.mailtoLink}
+                  href={successData.emailResult.gmailComposeUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="btn-secondary"
                   style={{
                     flex: 1,
+                    minWidth: '180px',
                     display: 'flex',
                     justifyContent: 'center',
                     alignItems: 'center',
@@ -270,10 +319,25 @@ Log in using either your Email or Mobile Number.`;
                   }}
                 >
                   <Mail size={16} />
-                  <span>Open in Mail App</span>
+                  <span>Send via Gmail</span>
                 </a>
               )}
             </div>
+
+            {successData.emailResult?.mailtoLink && (
+              <a
+                href={successData.emailResult.mailtoLink}
+                style={{
+                  display: 'block',
+                  textAlign: 'center',
+                  marginTop: '10px',
+                  fontSize: '0.78rem',
+                  color: 'var(--text-muted)'
+                }}
+              >
+                Open in your mail app instead
+              </a>
+            )}
 
             <div style={{ marginTop: '16px' }}>
               <button

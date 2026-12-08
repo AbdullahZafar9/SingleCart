@@ -177,6 +177,7 @@ Administrator Email: ${adminEmail}
   return {
     success: true,
     emailjsSent,
+    emailjsConfigured: isEmailJSConfigured,
     supabaseSent,
     supabaseUserId,
     supabaseError,

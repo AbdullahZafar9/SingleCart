@@ -195,6 +195,10 @@ REACT_APP_EMAILJS_TEMPLATE_ID=your-template-id
 REACT_APP_EMAILJS_PUBLIC_KEY=your-public-key
 ```
 
+> EmailJS variables are inlined at build time. On Vercel, add the same three
+> `REACT_APP_EMAILJS_*` variables under **Settings → Environment Variables** and
+> redeploy; otherwise credential emails fall back to the **Send via Gmail** button.
+
 ### 3. Launch Development Server
 ```bash
 npm start
@@ -209,7 +213,7 @@ Every push and pull request runs the unit tests and a production build on GitHub
 ([workflow](.github/workflows/ci.yml)).
 
 ```bash
-npm test -- --watchAll=false   # 39 tests across 3 suites
+npm test -- --watchAll=false   # 42 tests across 4 suites
 npm run build                  # what CI verifies after the tests
 ```
 

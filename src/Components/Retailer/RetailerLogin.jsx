@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Store, ArrowLeft, ArrowRight, Lock, Smartphone, KeyRound, AlertTriangle } from 'lucide-react';
 import { getShops } from '../../Data/mallStore';
 import {
@@ -14,6 +14,7 @@ import '../../CSS/retailer.css';
 
 const RetailerLogin = ({ onLoginSuccess }) => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const passwordInputRef = useRef(null);
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -21,7 +22,18 @@ const RetailerLogin = ({ onLoginSuccess }) => {
   const [errorMessage, setErrorMessage] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
   const [availableShops, setAvailableShops] = useState([]);
-  const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
+  const [isApplyModalOpen, setIsApplyModalOpen] = useState(
+    () => searchParams.get('apply') === '1'
+  );
+
+  const closeApplyModal = () => {
+    setIsApplyModalOpen(false);
+    if (searchParams.get('apply') === '1') {
+      const next = new URLSearchParams(searchParams);
+      next.delete('apply');
+      setSearchParams(next, { replace: true });
+    }
+  };
 
   useEffect(() => {
     const fetchShops = async () => {
@@ -257,7 +269,7 @@ const RetailerLogin = ({ onLoginSuccess }) => {
             }}
           >
             <span style={{ fontSize: '0.86rem', fontWeight: '700', color: 'var(--text-primary)' }}>
-              Want to open a boutique in SingleCart?
+              New to SingleCart? Apply to open a boutique.
             </span>
             <button
               type="button"
@@ -312,7 +324,7 @@ const RetailerLogin = ({ onLoginSuccess }) => {
       {/* RETAILER APPLICATION MODAL */}
       <RetailerApplicationModal
         isOpen={isApplyModalOpen}
-        onClose={() => setIsApplyModalOpen(false)}
+        onClose={closeApplyModal}
       />
     </div>
   );

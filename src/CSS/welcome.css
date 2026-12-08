@@ -50,7 +50,7 @@
 
 .welcomeContainer {
   width: 100%;
-  max-width: 740px;
+  max-width: 980px;
   min-height: calc(100vh - 72px);
   min-height: calc(100dvh - 72px);
   display: flex;
@@ -176,24 +176,6 @@
   max-width: 620px;
 }
 
-.welcomeDescription.typewriter {
-  min-height: 4.8em;
-  position: relative;
-}
-
-.welcomeTypingCursor {
-  display: inline-block;
-  color: #c2410c;
-  font-weight: 800;
-  margin-left: 2px;
-  animation: blinkCursor 0.75s infinite ease-in-out;
-}
-
-@keyframes blinkCursor {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
-}
-
 /* HIGHLIGHT PILLS */
 .welcomePillsRow {
   display: flex;
@@ -225,6 +207,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
   width: 100%;
 }
 
@@ -253,6 +237,151 @@
 
 .welcomePrimaryBtn:active {
   transform: translateY(0);
+}
+
+/* SECONDARY ACTION */
+.welcomeSecondaryBtn {
+  background: rgba(255, 255, 255, 0.9);
+  color: #9a3412;
+  font-size: 1.02rem;
+  font-weight: 700;
+  padding: 15px 30px;
+  border-radius: 9999px;
+  border: 1px solid rgba(194, 65, 12, 0.32);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  box-shadow: 0 2px 12px rgba(28, 25, 23, 0.05);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s ease, border-color 0.2s ease;
+}
+
+.welcomeSecondaryBtn:hover {
+  transform: translateY(-2px);
+  background: #ffffff;
+  border-color: rgba(194, 65, 12, 0.55);
+}
+
+.welcomeSecondaryBtn:active {
+  transform: translateY(0);
+}
+
+/* EXISTING RETAILER SIGN IN */
+.welcomePortalNote {
+  margin: 16px 0 0;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: #78716c;
+}
+
+.welcomePortalNote button {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: #9a3412;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.welcomePortalNote button:hover {
+  color: #c2410c;
+}
+
+/* ============================================================
+   PRODUCT PREVIEW
+   ============================================================ */
+
+.welcomePreview {
+  width: 100%;
+  max-width: 900px;
+  margin: 44px auto 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid rgba(194, 65, 12, 0.16);
+  box-shadow: 0 18px 48px rgba(28, 25, 23, 0.12), 0 2px 8px rgba(28, 25, 23, 0.05);
+}
+
+.welcomePreviewBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 14px;
+  background: #f5f1ea;
+  border-bottom: 1px solid rgba(194, 65, 12, 0.1);
+}
+
+.previewDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(120, 113, 108, 0.35);
+}
+
+.previewDot:nth-child(1) { background: #f87171; }
+.previewDot:nth-child(2) { background: #fbbf24; }
+.previewDot:nth-child(3) { background: #34d399; }
+
+.welcomePreviewUrl {
+  margin-left: 10px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #78716c;
+  letter-spacing: 0.01em;
+}
+
+.welcomePreview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ============================================================
+   CREDIBILITY STRIP
+   ============================================================ */
+
+.welcomeTrustRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #78716c;
+}
+
+.welcomeTrustRow strong {
+  color: #44403c;
+  font-weight: 800;
+}
+
+.trustDot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(120, 113, 108, 0.5);
+}
+
+.welcomeTrustLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #9a3412;
+  font-weight: 700;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(154, 52, 18, 0.35);
+  padding-bottom: 1px;
+}
+
+.welcomeTrustLink:hover {
+  color: #c2410c;
+  border-color: #c2410c;
 }
 
 /* ============================================================
@@ -334,6 +463,45 @@
   color: #ffffff;
 }
 
+.socialIconBtn.github:hover {
+  background: #1c1917;
+  border-color: #1c1917;
+  color: #ffffff;
+}
+
+.socialIconBtn.email:hover {
+  background: #c2410c;
+  border-color: #c2410c;
+  color: #ffffff;
+}
+
+.welcomeFooterMeta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 18px 0 2px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: #a8a29e;
+}
+
+.welcomeStaffLink {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: #a8a29e;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 0.2s ease;
+}
+
+.welcomeStaffLink:hover {
+  color: #78716c;
+}
+
 /* ============================================================
    RESPONSIVE: MOBILE (< 640px)
    ============================================================ */
@@ -385,10 +553,6 @@
     margin-bottom: 20px;
   }
 
-  .welcomeDescription.typewriter {
-    min-height: 6.8em;
-  }
-
   .welcomePillsRow {
     gap: 7px;
     margin-bottom: 24px;
@@ -406,9 +570,39 @@
     font-size: 1.02rem;
   }
 
+  .welcomeActionArea {
+    flex-direction: column;
+  }
+
+  .welcomeSecondaryBtn {
+    width: 100%;
+    max-width: 380px;
+    padding: 14px 24px;
+    font-size: 0.96rem;
+  }
+
+  .welcomePreview {
+    margin-top: 30px;
+    border-radius: 12px;
+  }
+
+  .welcomePreviewUrl {
+    font-size: 0.66rem;
+  }
+
+  .welcomeTrustRow {
+    gap: 8px;
+    font-size: 0.73rem;
+    margin-top: 18px;
+  }
+
   .welcomeContactBar {
     padding-top: 16px;
     gap: 14px;
+  }
+
+  .welcomeFooterMeta {
+    padding-top: 14px;
   }
 
   .socialIconBtn {

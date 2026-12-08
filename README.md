@@ -240,7 +240,7 @@ This project is open source and available under the [MIT License](LICENSE).
 **Abdullah Zafar**
 
 - 🌐 **GitHub**: [@AbdullahZafar9](https://github.com/AbdullahZafar9)
-- 📧 **Email**: [furqannasir561@gmail.com](mailto:furqannasir561@gmail.com)
+- 📧 **Email**: [qazia7513@gmail.com](mailto:qazia7513@gmail.com)
 - 📸 **Instagram**: [@abdullahqazi__](https://www.instagram.com/abdullahqazi__?igsi=eWZ0c2lzazB3OHJn)
 - 💬 **WhatsApp**: [+92 323 0539065](https://wa.me/923230539065)
 - 🐦 **X (Twitter)**: [@_qaziabdullah_](https://x.com/_qaziabdullah_)

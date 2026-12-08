@@ -1,11 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   ShoppingBag,
   Sparkles,
   Truck,
-  CheckCircle
+  CheckCircle,
+  Store,
+  Github,
+  Mail
 } from 'lucide-react';
 import '../CSS/welcome.css';
 
@@ -14,28 +17,15 @@ import SingleCartLogo from './Shared/SingleCartLogo';
 const FULL_DESCRIPTION =
   'Step into a unified digital mall platform connecting premier fashion brands, skincare specialists, and tech innovators under one roof. Browse curated storefronts with zero login friction, drop items from multiple shops into your single cart, and enjoy seamless tracked doorstep delivery.';
 
+const GITHUB_URL = 'https://github.com/AbdullahZafar9/SingleCart';
+const CONTACT_EMAIL = 'qazia7513@gmail.com';
+const PREVIEW_IMAGE = '/preview-mall.jpeg';
+
 const Welcome = () => {
   const navigate = useNavigate();
-  const [displayedText, setDisplayedText] = useState('');
-  const [isTypingComplete, setIsTypingComplete] = useState(false);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', 'light');
-  }, []);
-
-  useEffect(() => {
-    let charIndex = 0;
-    const speed = 14; // ~14ms per character for brisk, natural real-time streaming
-    const timer = setInterval(() => {
-      charIndex += 1;
-      setDisplayedText(FULL_DESCRIPTION.slice(0, charIndex));
-      if (charIndex >= FULL_DESCRIPTION.length) {
-        clearInterval(timer);
-        setIsTypingComplete(true);
-      }
-    }, speed);
-
-    return () => clearInterval(timer);
   }, []);
 
   return (
@@ -67,14 +57,11 @@ const Welcome = () => {
 
           {/* Subheading */}
           <p className="welcomeSubHeading">
-            Multi-Tenant Virtual Mall & Instant Ordering
+            Multi-Tenant Virtual Mall &amp; Instant Ordering
           </p>
 
-          {/* Value Story Description (Streamed in real-time) */}
-          <p className="welcomeDescription typewriter">
-            {displayedText}
-            {!isTypingComplete && <span className="welcomeTypingCursor">|</span>}
-          </p>
+          {/* Value Story Description */}
+          <p className="welcomeDescription">{FULL_DESCRIPTION}</p>
 
           {/* Highlight Pills */}
           <div className="welcomePillsRow">
@@ -92,20 +79,75 @@ const Welcome = () => {
             </div>
           </div>
 
-          {/* Primary Action Button */}
+          {/* Audience-Routed Actions */}
           <div className="welcomeActionArea">
             <button
               className="welcomePrimaryBtn"
               onClick={() => navigate('/mall')}
-              aria-label="Explore Marketplace"
+              aria-label="Explore the SingleCart marketplace"
             >
               <span>Explore Marketplace</span>
               <ArrowRight size={18} />
             </button>
+
+            <button
+              className="welcomeSecondaryBtn"
+              onClick={() => navigate('/retailer/login?apply=1')}
+              aria-label="Apply to open a boutique on SingleCart"
+            >
+              <Store size={17} />
+              <span>Open a Boutique</span>
+            </button>
+          </div>
+
+          <p className="welcomePortalNote">
+            Already provisioned?{' '}
+            <button type="button" onClick={() => navigate('/retailer/login')}>
+              Retailer sign in
+            </button>
+          </p>
+
+          {/* Product Preview */}
+          <div className="welcomePreview">
+            <div className="welcomePreviewBar" aria-hidden="true">
+              <span className="previewDot" />
+              <span className="previewDot" />
+              <span className="previewDot" />
+              <span className="welcomePreviewUrl">singlecart.vercel.app/mall</span>
+            </div>
+            <img
+              src={PREVIEW_IMAGE}
+              alt="SingleCart mall directory showing boutique storefronts"
+              loading="lazy"
+              width="1250"
+              height="875"
+            />
+          </div>
+
+          {/* Credibility Strip */}
+          <div className="welcomeTrustRow">
+            <span>
+              <strong>5</strong> boutiques
+            </span>
+            <span className="trustDot" />
+            <span>
+              <strong>150+</strong> products
+            </span>
+            <span className="trustDot" />
+            <span>React 18 · Supabase · PostgreSQL RLS</span>
+            <a
+              className="welcomeTrustLink"
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Github size={14} />
+              <span>View source</span>
+            </a>
           </div>
         </main>
 
-        {/* Clean Bottom Social Connect Bar */}
+        {/* Footer */}
         <footer className="welcomeFooter">
           <div className="welcomeContactBar">
             <span className="contactLabel">Connect</span>
@@ -167,7 +209,40 @@ const Welcome = () => {
                   <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
                 </svg>
               </a>
+
+              {/* GitHub */}
+              <a
+                href={GITHUB_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="socialIconBtn github"
+                aria-label="GitHub repository"
+                title="GitHub"
+              >
+                <Github size={19} />
+              </a>
+
+              {/* Email */}
+              <a
+                href={`mailto:${CONTACT_EMAIL}`}
+                className="socialIconBtn email"
+                aria-label={`Email ${CONTACT_EMAIL}`}
+                title={CONTACT_EMAIL}
+              >
+                <Mail size={19} />
+              </a>
             </div>
+          </div>
+
+          <div className="welcomeFooterMeta">
+            <span>© 2026 SingleCart</span>
+            <button
+              type="button"
+              className="welcomeStaffLink"
+              onClick={() => navigate('/admin/login')}
+            >
+              Staff access
+            </button>
           </div>
         </footer>
       </div>

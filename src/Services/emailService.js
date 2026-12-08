@@ -18,7 +18,7 @@ export const sendRetailerCredentialsEmail = async ({
   phone,
   password,
   loginUrl,
-  adminEmail = 'furqannasir561@gmail.com'
+  adminEmail = 'qazia7513@gmail.com'
 }) => {
   const portalUrl = loginUrl || `${window.location.origin}/retailer/login`;
 

@@ -64,6 +64,9 @@ const AdminLogin = ({ onLoginSuccess }) => {
           </div>
           <h2>Mall Executive Portal</h2>
           <p>Sign in with verified administrator credentials to provision stores and dispatch credentials</p>
+          <p style={{ marginTop: '-6px', fontSize: '0.8rem', fontWeight: '500' }}>
+            Mall staff only. Shoppers can browse the mall; merchants can apply for a storefront.
+          </p>
         </div>
 
         {!isAuthConfigured && (

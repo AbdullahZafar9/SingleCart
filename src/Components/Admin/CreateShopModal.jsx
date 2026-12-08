@@ -133,7 +133,7 @@ Log in using either your Email or Mobile Number.`;
         phone: phone.trim(),
         password: password.trim(),
         loginUrl: `${window.location.origin}/retailer/login`,
-        adminEmail: 'furqannasir561@gmail.com'
+        adminEmail: 'qazia7513@gmail.com'
       });
 
       if (isAuthConfigured && !emailResult.supabaseSent) {
@@ -170,7 +170,7 @@ Log in using either your Email or Mobile Number.`;
         phone: phone.trim(),
         email: email.trim(),
         password: password.trim(),
-        adminEmail: 'furqannasir561@gmail.com',
+        adminEmail: 'qazia7513@gmail.com',
         emailResult,
         shop: newShop
       });

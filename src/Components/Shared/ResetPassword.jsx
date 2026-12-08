@@ -420,34 +420,6 @@ const ResetPassword = () => {
             </div>
           )}
 
-          {(mode === MODE.REQUEST || mode === MODE.RESET) && (
-            <div
-              style={{
-                marginTop: '20px',
-                paddingTop: '16px',
-                borderTop: '1px solid var(--border-subtle)',
-                textAlign: 'center',
-                fontSize: '0.8rem',
-                color: 'var(--text-muted)'
-              }}
-            >
-              <button
-                type="button"
-                className="auth-link-btn"
-                onClick={() => navigate('/retailer/login')}
-              >
-                Retailer sign in
-              </button>
-              <span style={{ margin: '0 8px', opacity: 0.5 }}>·</span>
-              <button
-                type="button"
-                className="auth-link-btn"
-                onClick={() => navigate('/admin/login')}
-              >
-                Admin sign in
-              </button>
-            </div>
-          )}
         </div>
       </div>
     </div>

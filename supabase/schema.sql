@@ -256,3 +256,81 @@ ON CONFLICT (id) DO UPDATE SET role = 'admin';
 
 -- Verify:
 -- SELECT id, email, role FROM public.profiles WHERE role = 'admin';
+
+-- ============================================================
+-- AUTH ACCOUNT LIFECYCLE (IDEMPOTENT)
+-- ============================================================
+
+-- Deleting a storefront profile must also remove its Supabase Auth login.
+-- Credentials live in auth.users, which the browser anon key cannot touch, so
+-- this trigger runs with the table owner's privileges.
+CREATE OR REPLACE FUNCTION public.handle_deleted_profile()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  -- A cascade from auth.users -> profiles already removed the auth row.
+  IF EXISTS (SELECT 1 FROM auth.users WHERE id = OLD.id) THEN
+    DELETE FROM auth.users WHERE id = OLD.id;
+  END IF;
+  RETURN OLD;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_profile_deleted ON public.profiles;
+CREATE TRIGGER on_profile_deleted
+AFTER DELETE ON public.profiles
+FOR EACH ROW EXECUTE FUNCTION public.handle_deleted_profile();
+
+-- Admin-only helper used by the onboarding form. It removes a login left
+-- behind by a deleted storefront, but never an account that still owns a
+-- profile (that would be an active store or a staff account).
+CREATE OR REPLACE FUNCTION public.admin_cleanup_orphan_auth_user(target_email text)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  target_id uuid;
+BEGIN
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Not authorized';
+  END IF;
+
+  SELECT id INTO target_id
+  FROM auth.users
+  WHERE lower(email) = lower(trim(target_email))
+  LIMIT 1;
+
+  IF target_id IS NULL THEN
+    RETURN false;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.profiles WHERE id = target_id) THEN
+    RETURN false;
+  END IF;
+
+  DELETE FROM auth.users WHERE id = target_id;
+  RETURN true;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_cleanup_orphan_auth_user(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.admin_cleanup_orphan_auth_user(text) TO authenticated;
+
+-- One-time cleanup for logins orphaned before this migration. Review the
+-- output first, then uncomment the DELETE and run it once.
+-- SELECT u.id, u.email, u.created_at
+-- FROM auth.users AS u
+-- WHERE NOT EXISTS (
+--   SELECT 1 FROM public.profiles AS p WHERE p.id = u.id
+-- );
+--
+-- DELETE FROM auth.users AS u
+-- WHERE NOT EXISTS (
+--   SELECT 1 FROM public.profiles AS p WHERE p.id = u.id
+-- );
+

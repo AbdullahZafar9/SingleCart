@@ -1,6 +1,6 @@
 import emailjs from '@emailjs/browser';
 import { createClient } from '@supabase/supabase-js';
-import { isSupabaseConfigured } from '../supabaseClient';
+import { isSupabaseConfigured, supabase } from '../supabaseClient';
 
 export const isEmailJSConfigured = Boolean(
   process.env.REACT_APP_EMAILJS_SERVICE_ID &&
@@ -62,6 +62,24 @@ Administrator Email: ${adminEmail}
   // replaced (signUp creates a session when email confirmation is disabled).
   if (isSupabaseConfigured) {
     try {
+      // Clear a login left behind by a deleted storefront so the same email can
+      // be onboarded again. The RPC is admin-only and refuses to remove an
+      // account that still owns a profile. Best-effort: older deployments may
+      // not have the migration yet, in which case signUp reports the conflict.
+      if (supabase) {
+        try {
+          const { error: cleanupError } = await supabase.rpc(
+            'admin_cleanup_orphan_auth_user',
+            { target_email: email.trim().toLowerCase() }
+          );
+          if (cleanupError) {
+            console.warn('Auth orphan cleanup skipped:', cleanupError.message);
+          }
+        } catch (cleanupError) {
+          console.warn('Auth orphan cleanup skipped:', cleanupError?.message);
+        }
+      }
+
       const provisioningClient = createClient(
         process.env.REACT_APP_SUPABASE_URL,
         process.env.REACT_APP_SUPABASE_ANON_KEY,
@@ -97,7 +115,8 @@ Administrator Email: ${adminEmail}
           supabaseSent = true;
           supabaseUserId = data.user.id;
         } else {
-          supabaseError = 'An account with this email already exists.';
+          supabaseError =
+            'This email already has a login account. Delete its old storefront or remove the account in Supabase Authentication, or use a different email.';
         }
       } else if (error) {
         supabaseError = error.message;

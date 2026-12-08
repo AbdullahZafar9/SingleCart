@@ -131,6 +131,7 @@ Authentication is delegated to **Supabase Auth (GoTrue)** and enforced at the da
 - Roles live in `public.profiles.role` and are read through a `SECURITY DEFINER` `is_admin()` helper (never from client-supplied metadata).
 - `/retailer` and `/admin` are session-guarded routes that re-verify the session and role on every load.
 - Retailers can sign in with either their registered email or mobile number; the phone is resolved to the account email before the password is checked.
+- Deleting a storefront also removes its Supabase Auth login, so an email can be reused safely; onboarding clears logins orphaned by older deletions.
 
 | Route | Who can enter | Enforced by |
 | :--- | :--- | :--- |
@@ -216,6 +217,7 @@ npm run build                  # what CI verifies after the tests
 | :--- | :--- |
 | `src/Data/mallStore.test.js` | The empty-mall regression, remote + demo data merging, UUID/numeric id guards, product and order sync |
 | `src/Services/authService.test.js` | Phone → email login, friendly error mapping, profile creation, and admin re-authentication checks |
+| `src/Services/emailService.test.js` | Retailer provisioning: orphaned login cleanup, duplicate-email guidance, and resilience when the cleanup helper is missing |
 | `src/Components/Shared/RouteGuards.test.jsx` | Signed-out redirects, session hydration state, and protected admin/retailer routes |
 
 The Supabase client is mocked in tests, so the suite runs offline with no credentials or live database.

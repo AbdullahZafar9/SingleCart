@@ -1,5 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+  useNavigate
+} from 'react-router-dom';
 import Welcome from './Components/Welcome';
 import MallDirectory from './Components/Customer/MallDirectory';
 import StorefrontDetail from './Components/Customer/StorefrontDetail';
@@ -21,7 +28,7 @@ import {
   profileToAdmin,
   profileToRetailer
 } from './Services/authService';
-import { supabase } from './supabaseClient';
+import { supabase, getInitialAuthHash } from './supabaseClient';
 import './CSS/App.css';
 import './CSS/mall.css';
 
@@ -32,6 +39,41 @@ function ScrollToTop() {
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [pathname]);
+
+  return null;
+}
+
+// If Supabase falls back to the Site URL, a recovery/error hash can land on
+// the home page. Route it to the reset screen so the user sees a real state.
+function AuthHashHandler() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const hash = getInitialAuthHash();
+    if (!hash) return;
+
+    let params;
+    try {
+      params = new URLSearchParams(hash.replace(/^#/, ''));
+    } catch (e) {
+      return;
+    }
+
+    const error = params.get('error_description') || params.get('error');
+    if (error) {
+      navigate(`/reset-password?error=${encodeURIComponent(error)}`, { replace: true });
+      return;
+    }
+
+    const isRecovery =
+      params.get('type') === 'recovery' && params.get('access_token');
+    if (isRecovery && window.location.pathname !== '/reset-password') {
+      // Keep the hash intact; supabase-js needs the token to open the session.
+      window.location.replace(
+        `${window.location.origin}/reset-password${window.location.hash}`
+      );
+    }
+  }, [navigate]);
 
   return null;
 }
@@ -255,6 +297,7 @@ function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <AuthHashHandler />
       <RouteThemeManager currentRetailer={currentRetailer} />
       <div className="App">
         <Routes>

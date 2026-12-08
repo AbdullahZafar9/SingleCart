@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -8,13 +8,14 @@ import {
   Mail,
   ShieldCheck
 } from 'lucide-react';
-import { supabase } from '../../supabaseClient';
+import { supabase, getInitialAuthHash } from '../../supabaseClient';
 import {
   isAuthConfigured,
   requestPasswordReset,
   updatePassword,
   resolveLoginEmail,
-  signOutAuth
+  signOutAuth,
+  getFriendlyAuthError
 } from '../../Services/authService';
 import PasswordInput from './PasswordInput';
 import '../../CSS/retailer.css';
@@ -26,14 +27,37 @@ const MODE = {
   DONE: 'done'
 };
 
+const describeLinkError = (value) => {
+  if (!value) return '';
+  const mapped = getFriendlyAuthError({ message: value });
+  return mapped && mapped !== value
+    ? mapped
+    : 'This reset link is invalid or has expired. Request a new one below.';
+};
+
+const readHashLinkError = () => {
+  const hash = getInitialAuthHash();
+  if (!hash) return '';
+
+  try {
+    const params = new URLSearchParams(hash.replace(/^#/, ''));
+    return params.get('error_description') || params.get('error') || '';
+  } catch (e) {
+    return '';
+  }
+};
+
 const ResetPassword = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const linkError = searchParams.get('error') || readHashLinkError();
+
   const [mode, setMode] = useState(MODE.CHECKING);
   const [identifier, setIdentifier] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [recoveryEmail, setRecoveryEmail] = useState('');
-  const [errorMessage, setErrorMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState(() => describeLinkError(linkError));
   const [infoMessage, setInfoMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -41,18 +65,33 @@ const ResetPassword = () => {
   // If that session exists we can set a new password; otherwise we ask for the
   // account email and send a fresh link.
   useEffect(() => {
+    if (linkError) {
+      setMode(MODE.REQUEST);
+      setErrorMessage(describeLinkError(linkError));
+      return undefined;
+    }
+
     if (!isAuthConfigured || !supabase) {
       setMode(MODE.REQUEST);
       return undefined;
     }
 
     let active = true;
-    let settled = false;
+    let fallbackTimer = null;
 
-    const finish = (hasSession) => {
-      if (!active || settled) return;
-      settled = true;
-      setMode(hasSession ? MODE.RESET : MODE.REQUEST);
+    const enterReset = (session) => {
+      if (!active) return;
+      if (fallbackTimer) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+      setRecoveryEmail(session?.user?.email || '');
+      setMode(MODE.RESET);
+    };
+
+    const showRequestForm = () => {
+      if (!active) return;
+      setMode((current) => (current === MODE.CHECKING ? MODE.REQUEST : current));
     };
 
     const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
@@ -60,29 +99,29 @@ const ResetPassword = () => {
         session &&
         (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')
       ) {
-        setRecoveryEmail(session.user?.email || '');
-        finish(true);
+        enterReset(session);
       }
     });
 
     supabase.auth
       .getSession()
       .then(({ data }) => {
+        if (!active) return;
         if (data?.session) {
-          setRecoveryEmail(data.session.user?.email || '');
-          finish(true);
+          enterReset(data.session);
         } else {
           // detectSessionInUrl resolves asynchronously; give it a moment.
-          setTimeout(() => finish(false), 1200);
+          fallbackTimer = setTimeout(showRequestForm, 1200);
         }
       })
-      .catch(() => finish(false));
+      .catch(showRequestForm);
 
     return () => {
       active = false;
+      if (fallbackTimer) clearTimeout(fallbackTimer);
       subscription?.subscription?.unsubscribe();
     };
-  }, []);
+  }, [linkError]);
 
   const handleRequest = async (e) => {
     e.preventDefault();

@@ -7,6 +7,7 @@ import {
   signOutAuth,
   profileToAdmin
 } from '../../Services/authService';
+import PasswordInput from '../Shared/PasswordInput';
 import '../../CSS/admin.css';
 
 const AdminLogin = ({ onLoginSuccess }) => {
@@ -122,9 +123,7 @@ const AdminLogin = ({ onLoginSuccess }) => {
               <Lock size={13} style={{ display: 'inline', marginRight: '6px' }} />
               Admin Password
             </label>
-            <input
-              type="password"
-              className="form-input"
+            <PasswordInput
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your admin password"
@@ -133,6 +132,16 @@ const AdminLogin = ({ onLoginSuccess }) => {
               autoFocus
               disabled={!isAuthConfigured || submitting}
             />
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '-8px', marginBottom: '6px' }}>
+            <button
+              type="button"
+              className="auth-link-btn"
+              onClick={() => navigate('/reset-password')}
+            >
+              Forgot password?
+            </button>
           </div>
 
           <button

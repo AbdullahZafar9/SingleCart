@@ -131,7 +131,9 @@ Authentication is delegated to **Supabase Auth (GoTrue)** and enforced at the da
 - Roles live in `public.profiles.role` and are read through a `SECURITY DEFINER` `is_admin()` helper (never from client-supplied metadata).
 - `/retailer` and `/admin` are session-guarded routes that re-verify the session and role on every load.
 - Retailers can sign in with either their registered email or mobile number; the phone is resolved to the account email before the password is checked.
+- Password fields include a show/hide toggle, and both portals link to a shared `/reset-password` flow (Supabase recovery email → choose a new password).
 - Deleting a storefront also removes its Supabase Auth login, so an email can be reused safely; onboarding clears logins orphaned by older deletions.
+- The five seeded showcase stores can be opened from the retailer login in **demo mode**; their ids are not UUIDs, so every read/write stays in the browser and never touches Supabase.
 
 | Route | Who can enter | Enforced by |
 | :--- | :--- | :--- |
@@ -141,6 +143,24 @@ Authentication is delegated to **Supabase Auth (GoTrue)** and enforced at the da
 | Store deletion / data purge | Admin who re-enters their password | Fresh Supabase credential check |
 
 Provisioning and the one-time admin bootstrap are documented in [`supabase/schema.sql`](supabase/schema.sql).
+
+### Password Reset Setup
+The forgot-password link sends a Supabase recovery email that returns to `/reset-password`.
+In **Supabase → Authentication → URL Configuration**, add both redirect URLs:
+
+```text
+https://singlecart.vercel.app/reset-password
+http://localhost:3000/reset-password
+```
+
+The built-in Supabase email sender is rate-limited and best suited to testing. For dependable
+production delivery, connect a custom SMTP provider under **Authentication → SMTP Settings**.
+
+### Demo Storefronts
+Retailer login lists the five seeded showcase stores under **Demo Storefronts**. Opening one
+enters demo mode (marked with a **Demo** badge in the terminal) with no password. These are
+browser-local sample records, not Supabase accounts; use **Onboard Retailer** in the admin panel
+to create a real, credentialed store.
 
 ### Hybrid Persistence Engine
 SingleCart implements an offline-first hybrid synchronization layer for the public catalog:
@@ -159,7 +179,7 @@ SingleCart/
 │   │   ├── Customer/        # Mall, storefronts, cart, checkout, tracking
 │   │   ├── Retailer/        # Store-scoped catalog and order terminal
 │   │   ├── Admin/           # Provisioning, applications, analytics, audits
-│   │   └── Shared/          # Route guards, logo, footer
+│   │   └── Shared/          # Route guards, password field, reset flow, logo, footer
 │   ├── Data/
 │   │   ├── mallStore.js     # Hybrid cloud + local persistence layer
 │   │   └── initialMallData.js # Seeded demo storefronts and catalogs
@@ -213,14 +233,15 @@ Every push and pull request runs the unit tests and a production build on GitHub
 ([workflow](.github/workflows/ci.yml)).
 
 ```bash
-npm test -- --watchAll=false   # 42 tests across 4 suites
+npm test -- --watchAll=false   # 51 tests across 5 suites
 npm run build                  # what CI verifies after the tests
 ```
 
 | Suite | Protects against |
 | :--- | :--- |
 | `src/Data/mallStore.test.js` | The empty-mall regression, remote + demo data merging, UUID/numeric id guards, product and order sync |
-| `src/Services/authService.test.js` | Phone → email login, friendly error mapping, profile creation, and admin re-authentication checks |
+| `src/Services/authService.test.js` | Phone → email login, friendly error mapping, profile creation, password reset/update, and admin re-authentication checks |
+| `src/Components/Shared/PasswordInput.test.jsx` | Eye toggle masks/reveals the password and forwards the input ref |
 | `src/Services/emailService.test.js` | Retailer provisioning: orphaned login cleanup, duplicate-email guidance, and resilience when the cleanup helper is missing |
 | `src/Components/Shared/RouteGuards.test.jsx` | Signed-out redirects, session hydration state, and protected admin/retailer routes |
 

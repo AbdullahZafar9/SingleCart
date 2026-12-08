@@ -6,7 +6,9 @@ jest.mock('../supabaseClient', () => ({
       getUser: jest.fn(),
       getSession: jest.fn(),
       signOut: jest.fn(),
-      onAuthStateChange: jest.fn()
+      onAuthStateChange: jest.fn(),
+      resetPasswordForEmail: jest.fn(),
+      updateUser: jest.fn()
     },
     from: jest.fn()
   }
@@ -18,7 +20,9 @@ import {
   resolveLoginEmail,
   signInWithPassword,
   reauthenticateAdmin,
-  ensureProfile
+  ensureProfile,
+  requestPasswordReset,
+  updatePassword
 } from './authService';
 
 const buildProfileQuery = (result) => {
@@ -45,6 +49,18 @@ describe('getFriendlyAuthError', () => {
     ['Invalid login credentials', 'Incorrect email or password.'],
     ['Email not confirmed', 'Please confirm your email address before signing in.'],
     ['Too many requests', 'Too many attempts. Please wait a moment and try again.'],
+    [
+      'Email link is invalid or has expired',
+      'This reset link is invalid or has expired. Request a new one below.'
+    ],
+    [
+      'Password should be at least 6 characters',
+      'Choose a password with at least 8 characters.'
+    ],
+    [
+      'New password should be different from the old password',
+      'Choose a password different from your current one.'
+    ],
     [
       'Failed to fetch',
       'Cannot reach the authentication server. Check your connection and try again.'
@@ -189,6 +205,51 @@ describe('reauthenticateAdmin', () => {
       email: 'admin@shop.com',
       password: 'correct-password'
     });
+  });
+});
+
+describe('requestPasswordReset', () => {
+  it('sends the reset email back to our own reset screen', async () => {
+    supabase.auth.resetPasswordForEmail.mockResolvedValue({ error: null });
+
+    await expect(requestPasswordReset('  Owner@Shop.com ')).resolves.toBe(true);
+
+    expect(supabase.auth.resetPasswordForEmail).toHaveBeenCalledWith('owner@shop.com', {
+      redirectTo: expect.stringContaining('/reset-password')
+    });
+  });
+
+  it('maps a Supabase rate-limit response to a readable message', async () => {
+    supabase.auth.resetPasswordForEmail.mockResolvedValue({
+      error: { message: 'For security purposes, you can only request this after 60 seconds' }
+    });
+
+    await expect(requestPasswordReset('owner@shop.com')).rejects.toThrow(
+      'Please wait a moment before requesting another reset email.'
+    );
+  });
+});
+
+describe('updatePassword', () => {
+  it('updates the password and returns the user for a recovery session', async () => {
+    const user = { id: 'user-1', email: 'owner@shop.com' };
+    supabase.auth.updateUser.mockResolvedValue({ data: { user }, error: null });
+
+    const result = await updatePassword('NewPass123!');
+
+    expect(supabase.auth.updateUser).toHaveBeenCalledWith({ password: 'NewPass123!' });
+    expect(result).toEqual(user);
+  });
+
+  it('rejects an expired recovery link with a friendly message', async () => {
+    supabase.auth.updateUser.mockResolvedValue({
+      data: { user: null },
+      error: { message: 'Email link is invalid or has expired' }
+    });
+
+    await expect(updatePassword('NewPass123!')).rejects.toThrow(
+      'This reset link is invalid or has expired. Request a new one below.'
+    );
   });
 });
 

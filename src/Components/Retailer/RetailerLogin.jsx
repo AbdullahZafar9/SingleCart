@@ -9,8 +9,13 @@ import {
   signOutAuth,
   profileToRetailer
 } from '../../Services/authService';
+import PasswordInput from '../Shared/PasswordInput';
 import RetailerApplicationModal from './RetailerApplicationModal';
 import '../../CSS/retailer.css';
+
+// The seeded showcase storefronts use human-readable ids (retailer-1 … 5).
+// Real Supabase storefronts use UUIDs, so this cannot match a live tenant.
+const DEMO_SHOP_PATTERN = /^retailer-\d+$/;
 
 const RetailerLogin = ({ onLoginSuccess }) => {
   const navigate = useNavigate();
@@ -38,7 +43,8 @@ const RetailerLogin = ({ onLoginSuccess }) => {
   useEffect(() => {
     const fetchShops = async () => {
       const shops = await getShops();
-      setAvailableShops(shops);
+      // Keep the showcase selector limited to the five seeded demo stores.
+      setAvailableShops(shops.filter((shop) => DEMO_SHOP_PATTERN.test(String(shop.id))));
     };
     fetchShops();
   }, []);
@@ -96,15 +102,22 @@ const RetailerLogin = ({ onLoginSuccess }) => {
     }
   };
 
-  const handleQuickDemoSwitch = (shop) => {
-    const shopIdentifier = shop.email || shop.phone || shop.shop_name;
-    setIdentifier(shopIdentifier);
-    setPassword('');
+  const handleDemoAccess = (shop) => {
+    // Showcase stores live entirely in this browser. Enter them in demo mode
+    // without pretending they are real Supabase accounts; every write stays
+    // local because their ids are not UUIDs.
     setErrorMessage('');
-    setInfoMessage(`Store "${shop.shop_name}" selected. Enter its password to sign in.`);
-    setTimeout(() => {
-      passwordInputRef.current?.focus();
-    }, 50);
+    setInfoMessage('');
+
+    if (onLoginSuccess) {
+      onLoginSuccess({
+        ...shop,
+        role: 'retailer',
+        isDemo: true
+      });
+    }
+
+    navigate('/retailer', { replace: true });
   };
 
   return (
@@ -230,17 +243,25 @@ const RetailerLogin = ({ onLoginSuccess }) => {
                 <Lock size={13} style={{ display: 'inline', marginRight: '6px' }} />
                 Password
               </label>
-              <input
+              <PasswordInput
                 ref={passwordInputRef}
-                type="password"
-                className="form-input"
-                placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
                 autoComplete="current-password"
                 required
                 disabled={!isAuthConfigured || loading}
               />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '-10px', marginBottom: '4px' }}>
+              <button
+                type="button"
+                className="auth-link-btn"
+                onClick={() => navigate('/reset-password')}
+              >
+                Forgot password?
+              </button>
             </div>
 
             <button
@@ -292,28 +313,29 @@ const RetailerLogin = ({ onLoginSuccess }) => {
             </button>
           </div>
 
-          {/* Quick Demo Store Selector */}
+          {/* Demo storefront selector */}
           <div className="demo-selector-section">
-            <h4 style={{ margin: 0 }}>Registered Stores</h4>
+            <h4 style={{ margin: 0 }}>Demo Storefronts</h4>
             <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: '4px 0 10px 0' }}>
-              Select a store to prefill its registered login identifier.
+              Open any of the five seeded stores in demo mode. No password is needed and the
+              sample data stays in this browser.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {availableShops.slice(0, 4).map((shop) => (
+              {availableShops.map((shop) => (
                 <button
                   key={shop.id}
                   type="button"
                   className="demo-shop-btn"
-                  onClick={() => handleQuickDemoSwitch(shop)}
+                  onClick={() => handleDemoAccess(shop)}
                   style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
                 >
                   <div style={{ textAlign: 'left' }}>
                     <strong style={{ display: 'block', fontSize: '0.86rem' }}>{shop.shop_name}</strong>
                     <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                      {shop.email || 'vendor'} • {shop.phone || '+1 555-0100'}
+                      {shop.department || shop.category || 'Demo Storefront'}
                     </span>
                   </div>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--accent-gold)' }}>Select Store →</span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--accent-gold)' }}>Open Demo →</span>
                 </button>
               ))}
             </div>

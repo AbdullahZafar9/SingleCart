@@ -11,6 +11,7 @@ import RetailerLogin from './Components/Retailer/RetailerLogin';
 import RetailerDashboard from './Components/Retailer/RetailerDashboard';
 import AdminLogin from './Components/Admin/AdminLogin';
 import AdminDashboard from './Components/Admin/AdminDashboard';
+import ResetPassword from './Components/Shared/ResetPassword';
 import { RequireAdmin, RequireRetailer } from './Components/Shared/RouteGuards';
 import {
   isAuthConfigured,
@@ -130,7 +131,9 @@ function App() {
     const applySession = async (session) => {
       if (!session?.user) {
         if (active) {
-          setCurrentRetailer(null);
+          // Keep an explicitly opened demo terminal alive; it is local-only
+          // and never backed by a Supabase session.
+          setCurrentRetailer((current) => (current?.isDemo ? current : null));
           setAdminUser(null);
         }
         return;
@@ -330,6 +333,9 @@ function App() {
               </>
             }
           />
+
+          {/* Shared password recovery screen (email link lands here) */}
+          <Route path="/reset-password" element={<ResetPassword />} />
 
           {/* 2. Retailer Vendor Portal (Login Required) */}
           <Route

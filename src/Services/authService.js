@@ -20,6 +20,22 @@ export const getFriendlyAuthError = (error) => {
   if (message.includes('too many requests') || message.includes('rate limit')) {
     return 'Too many attempts. Please wait a moment and try again.';
   }
+  if (message.includes('for security purposes')) {
+    return 'Please wait a moment before requesting another reset email.';
+  }
+  if (message.includes('email link is invalid or has expired') || message.includes('otp_expired')) {
+    return 'This reset link is invalid or has expired. Request a new one below.';
+  }
+  if (
+    message.includes('password should be at least') ||
+    message.includes('password is too short') ||
+    message.includes('weak password')
+  ) {
+    return 'Choose a password with at least 8 characters.';
+  }
+  if (message.includes('should be different')) {
+    return 'Choose a password different from your current one.';
+  }
   if (message.includes('failed to fetch') || message.includes('network')) {
     return 'Cannot reach the authentication server. Check your connection and try again.';
   }
@@ -127,6 +143,42 @@ export const signInWithPassword = async ({ email, password }) => {
 export const signOutAuth = async () => {
   if (!isAuthConfigured) return;
   await supabase.auth.signOut();
+};
+
+/**
+ * Send the Supabase password-recovery email. The link returns to our own
+ * /reset-password screen, where the recovery session lets the user pick a
+ * new password. This never reveals whether the address exists.
+ */
+export const requestPasswordReset = async (email) => {
+  if (!isAuthConfigured) throw new Error(AUTH_NOT_CONFIGURED);
+
+  const redirectTo =
+    typeof window !== 'undefined' && window.location?.origin
+      ? `${window.location.origin}/reset-password`
+      : undefined;
+
+  const { error } = await supabase.auth.resetPasswordForEmail(
+    String(email || '').trim().toLowerCase(),
+    redirectTo ? { redirectTo } : undefined
+  );
+
+  if (error) throw new Error(getFriendlyAuthError(error));
+  return true;
+};
+
+/**
+ * Set a new password for the user in the current (recovery or signed-in)
+ * session. Supabase requires a valid session, so this cannot be called with
+ * the anon key alone.
+ */
+export const updatePassword = async (newPassword) => {
+  if (!isAuthConfigured) throw new Error(AUTH_NOT_CONFIGURED);
+
+  const { data, error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) throw new Error(getFriendlyAuthError(error));
+
+  return data?.user || null;
 };
 
 /**

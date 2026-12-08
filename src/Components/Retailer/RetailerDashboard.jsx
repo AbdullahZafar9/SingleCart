@@ -358,7 +358,10 @@ const RetailerDashboard = ({ currentRetailer, onLogout }) => {
             className="retailer-avatar"
           />
           <div className="retailer-title-meta">
-            <h2>{shop.shop_name}</h2>
+            <h2>
+              {shop.shop_name}
+              {currentRetailer?.isDemo && <span className="demo-mode-badge">Demo</span>}
+            </h2>
             <span>{shop.department || 'Retailer Terminal'}</span>
           </div>
         </div>

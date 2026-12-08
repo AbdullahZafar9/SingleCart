@@ -758,7 +758,8 @@ export const deleteRetailerOrdersByDateRange = async (retailerId, startDate, end
 
   setStoredList(STORAGE_KEYS.ORDERS, remainingOrders);
 
-  if (isSupabaseConfigured && supabase) {
+  // Demo stores keep non-UUID ids, so their orders never exist remotely.
+  if (isSupabaseConfigured && supabase && isValidUUID(retailerId)) {
     try {
       await withTimeout(
         supabase
@@ -798,7 +799,8 @@ export const deleteOrder = async (orderId) => {
   const remaining = currentOrders.filter((o) => String(o.id) !== String(orderId));
   setStoredList(STORAGE_KEYS.ORDERS, remaining);
 
-  if (isSupabaseConfigured && supabase) {
+  // Demo orders use numeric ids; only real UUID-backed orders exist remotely.
+  if (isSupabaseConfigured && supabase && isValidUUID(orderId)) {
     try {
       await withTimeout(
         supabase.from('orders').delete().eq('id', orderId)

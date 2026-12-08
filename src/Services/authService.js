@@ -88,13 +88,18 @@ export const resolveLoginEmail = async (identifier) => {
   const { data, error } = await supabase.from('profiles').select('email, phone');
   if (error) throw error;
 
+  const lastTen = (phone) => phone.slice(-10);
+
   const match = (data || []).find((profile) => {
     const stored = String(profile.phone || '').replace(/\D/g, '');
     if (!stored) return false;
     return (
       stored === digits ||
       stored.endsWith(digits) ||
-      digits.endsWith(stored)
+      digits.endsWith(stored) ||
+      // Local formats drop the country code (0321…) while the stored value
+      // keeps it (92321…); compare the subscriber number instead.
+      (stored.length >= 10 && digits.length >= 10 && lastTen(stored) === lastTen(digits))
     );
   });
 

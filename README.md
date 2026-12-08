@@ -4,6 +4,7 @@
 [![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%26%20Auth-green.svg?style=flat-square&logo=supabase)](https://supabase.com/)
 [![Deployment](https://img.shields.io/badge/Deploy-Vercel-black.svg?style=flat-square&logo=vercel)](https://vercel.com/)
 [![License](https://img.shields.io/badge/License-MIT-orange.svg?style=flat-square)](LICENSE)
+[![CI](https://github.com/AbdullahZafar9/SingleCart/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AbdullahZafar9/SingleCart/actions/workflows/ci.yml)
 
 > 🚀 **Live Production Deployment**: [**https://singlecart.vercel.app/**](https://singlecart.vercel.app/)  
 > Experience the multi-tenant digital mall live in your browser (desktop & mobile).
@@ -198,6 +199,26 @@ REACT_APP_EMAILJS_PUBLIC_KEY=your-public-key
 npm start
 ```
 The application will launch at `http://localhost:3000`.
+
+---
+
+## ✅ Testing & Continuous Integration
+
+Every push and pull request runs the unit tests and a production build on GitHub Actions
+([workflow](.github/workflows/ci.yml)).
+
+```bash
+npm test -- --watchAll=false   # 39 tests across 3 suites
+npm run build                  # what CI verifies after the tests
+```
+
+| Suite | Protects against |
+| :--- | :--- |
+| `src/Data/mallStore.test.js` | The empty-mall regression, remote + demo data merging, UUID/numeric id guards, product and order sync |
+| `src/Services/authService.test.js` | Phone → email login, friendly error mapping, profile creation, and admin re-authentication checks |
+| `src/Components/Shared/RouteGuards.test.jsx` | Signed-out redirects, session hydration state, and protected admin/retailer routes |
+
+The Supabase client is mocked in tests, so the suite runs offline with no credentials or live database.
 
 ---
 

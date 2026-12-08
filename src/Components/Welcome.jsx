@@ -19,7 +19,6 @@ const FULL_DESCRIPTION =
 
 const GITHUB_URL = 'https://github.com/AbdullahZafar9/SingleCart';
 const CONTACT_EMAIL = 'qazia7513@gmail.com';
-const PREVIEW_IMAGE = '/preview-mall.jpeg';
 
 const Welcome = () => {
   const navigate = useNavigate();
@@ -106,45 +105,6 @@ const Welcome = () => {
               Retailer sign in
             </button>
           </p>
-
-          {/* Product Preview */}
-          <div className="welcomePreview">
-            <div className="welcomePreviewBar" aria-hidden="true">
-              <span className="previewDot" />
-              <span className="previewDot" />
-              <span className="previewDot" />
-              <span className="welcomePreviewUrl">singlecart.vercel.app/mall</span>
-            </div>
-            <img
-              src={PREVIEW_IMAGE}
-              alt="SingleCart mall directory showing boutique storefronts"
-              loading="lazy"
-              width="1250"
-              height="875"
-            />
-          </div>
-
-          {/* Credibility Strip */}
-          <div className="welcomeTrustRow">
-            <span>
-              <strong>5</strong> boutiques
-            </span>
-            <span className="trustDot" />
-            <span>
-              <strong>150+</strong> products
-            </span>
-            <span className="trustDot" />
-            <span>React 18 · Supabase · PostgreSQL RLS</span>
-            <a
-              className="welcomeTrustLink"
-              href={GITHUB_URL}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <Github size={14} />
-              <span>View source</span>
-            </a>
-          </div>
         </main>
 
         {/* Footer */}

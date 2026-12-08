@@ -101,7 +101,7 @@ flowchart LR
     Auth["Supabase Auth<br/>email / password + JWT"]
 
     subgraph DB["Supabase PostgreSQL (RLS enforced)"]
-        Profiles[("profiles<br/>role: admin | retailer")]
+        Profiles[("profiles<br/>role: admin / retailer")]
         Products[("products")]
         Orders[("orders")]
         Apps[("store_applications")]
@@ -113,12 +113,12 @@ flowchart LR
 
     Retail -->|sign in| Auth
     Admin -->|sign in| Auth
-    Auth -->|JWT with auth.uid()| Retail
-    Auth -->|JWT with auth.uid()| Admin
+    Auth -->|"JWT with auth.uid()"| Retail
+    Auth -->|"JWT with auth.uid()"| Admin
 
     Retail -->|own catalog only| Products
     Retail -->|own orders only| Orders
-    Admin -->|is_admin() bypass| Profiles
+    Admin -->|"is_admin() bypass"| Profiles
     Admin --> Products
     Admin --> Orders
     Admin --> Apps

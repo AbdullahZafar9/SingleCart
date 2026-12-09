@@ -6,6 +6,7 @@ import {
   Package,
   Layers,
   LogOut,
+  KeyRound,
   Phone,
   MapPin,
   ChevronRight,
@@ -42,6 +43,8 @@ import {
   resetRetailerTodayOrders,
   deleteOrder
 } from '../../Data/mallStore';
+import { changePassword } from '../../Services/authService';
+import PasswordInput from '../Shared/PasswordInput';
 import CatalogManager from './CatalogManager';
 import '../../CSS/retailer.css';
 
@@ -86,6 +89,15 @@ const RetailerDashboard = ({ currentRetailer, onLogout }) => {
   const [isDeletingRecords, setIsDeletingRecords] = useState(false);
   const [orderToDelete, setOrderToDelete] = useState(null);
   const [isDeletingOrder, setIsDeletingOrder] = useState(false);
+
+  // Change-password modal
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordSuccess, setPasswordSuccess] = useState('');
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   // Retailer Shop Theme state (strictly scoped per individual retailer store)
   const [theme, setTheme] = useState(() => {
@@ -338,6 +350,57 @@ const RetailerDashboard = ({ currentRetailer, onLogout }) => {
     setOrderToDelete(null);
   };
 
+  const resetPasswordForm = () => {
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+    setPasswordError('');
+    setPasswordSuccess('');
+  };
+
+  const closePasswordModal = () => {
+    if (isChangingPassword) return;
+    setShowPasswordModal(false);
+    resetPasswordForm();
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPasswordError('');
+    setPasswordSuccess('');
+
+    if (newPassword.length < 8) {
+      setPasswordError('Choose a new password with at least 8 characters.');
+      return;
+    }
+
+    if (newPassword !== confirmNewPassword) {
+      setPasswordError('The new passwords do not match.');
+      return;
+    }
+
+    if (newPassword === currentPassword) {
+      setPasswordError('Choose a new password different from your current one.');
+      return;
+    }
+
+    setIsChangingPassword(true);
+
+    try {
+      // Verifies the existing password against Supabase before accepting the
+      // new one, so a borrowed session cannot silently take over the account.
+      await changePassword({ currentPassword, newPassword });
+      setPasswordSuccess('Your password has been updated.');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+    } catch (error) {
+      setPasswordError(error.message || 'Could not update your password.');
+    } finally {
+      setIsChangingPassword(false);
+    }
+  };
+
   // Filter reviews by selected product
   const filteredReviews = reviews.filter((r) => {
     if (selectedProductFilter === 'all') return true;
@@ -384,6 +447,20 @@ const RetailerDashboard = ({ currentRetailer, onLogout }) => {
             <Eye size={16} />
             <span>Customer View</span>
           </button>
+
+          {!currentRetailer?.isDemo && (
+            <button
+              className="portal-link-btn"
+              onClick={() => {
+                resetPasswordForm();
+                setShowPasswordModal(true);
+              }}
+              title="Change your password"
+            >
+              <KeyRound size={16} />
+              <span>Password</span>
+            </button>
+          )}
 
           <button
             className="portal-link-btn"
@@ -1312,6 +1389,150 @@ const RetailerDashboard = ({ currentRetailer, onLogout }) => {
                 <span>{isDeletingOrder ? 'Deleting...' : 'Confirm Delete'}</span>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 4: CHANGE PASSWORD */}
+      {showPasswordModal && (
+        <div className="modal-backdrop" onClick={closePasswordModal}>
+          <div
+            className="modal-dialog"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: '460px' }}
+          >
+            <div className="modal-header">
+              <h3
+                style={{
+                  fontSize: '1.1rem',
+                  fontWeight: '800',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  color: 'var(--text-primary)'
+                }}
+              >
+                <KeyRound size={18} />
+                Change Password
+              </h3>
+              <button
+                type="button"
+                className="close-drawer-btn"
+                onClick={closePasswordModal}
+                disabled={isChangingPassword}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleChangePassword}>
+              <div className="modal-body">
+                {passwordError && (
+                  <div
+                    style={{
+                      background: 'rgba(239, 68, 68, 0.1)',
+                      border: '1px solid rgba(239, 68, 68, 0.3)',
+                      color: '#ef4444',
+                      padding: '10px 14px',
+                      borderRadius: '8px',
+                      fontSize: '0.84rem',
+                      marginBottom: '16px',
+                      lineHeight: 1.45
+                    }}
+                  >
+                    {passwordError}
+                  </div>
+                )}
+
+                {passwordSuccess && (
+                  <div
+                    style={{
+                      background: 'rgba(16, 185, 129, 0.12)',
+                      border: '1px solid rgba(16, 185, 129, 0.3)',
+                      color: '#10b981',
+                      padding: '10px 14px',
+                      borderRadius: '8px',
+                      fontSize: '0.84rem',
+                      marginBottom: '16px',
+                      lineHeight: 1.45
+                    }}
+                  >
+                    {passwordSuccess}
+                  </div>
+                )}
+
+                <div className="form-group">
+                  <label className="form-label">Current Password</label>
+                  <PasswordInput
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Enter your existing password"
+                    autoComplete="current-password"
+                    required
+                    autoFocus
+                    disabled={isChangingPassword}
+                  />
+                  <span
+                    style={{
+                      fontSize: '0.74rem',
+                      color: 'var(--text-muted)',
+                      marginTop: '4px',
+                      display: 'block'
+                    }}
+                  >
+                    We verify this against your account before accepting a new password.
+                  </span>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">New Password</label>
+                  <PasswordInput
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="At least 8 characters"
+                    autoComplete="new-password"
+                    required
+                    disabled={isChangingPassword}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Confirm New Password</label>
+                  <PasswordInput
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    placeholder="Re-enter the new password"
+                    autoComplete="new-password"
+                    required
+                    disabled={isChangingPassword}
+                  />
+                </div>
+              </div>
+
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={closePasswordModal}
+                  disabled={isChangingPassword}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  disabled={
+                    isChangingPassword ||
+                    !currentPassword ||
+                    !newPassword ||
+                    !confirmNewPassword
+                  }
+                >
+                  <KeyRound size={14} />
+                  <span>{isChangingPassword ? 'Updating...' : 'Update Password'}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -132,6 +132,7 @@ Authentication is delegated to **Supabase Auth (GoTrue)** and enforced at the da
 - `/retailer` and `/admin` are session-guarded routes that re-verify the session and role on every load.
 - Retailers can sign in with either their registered email or mobile number; the phone is resolved to the account email before the password is checked.
 - Password fields include a show/hide toggle, and both portals link to a shared `/reset-password` flow (Supabase recovery email → choose a new password).
+- Retailers can change their password from the **Password** action in the dashboard header; the existing password is re-verified against Supabase before the new one is accepted.
 - Deleting a storefront also removes its Supabase Auth login, so an email can be reused safely; onboarding clears logins orphaned by older deletions.
 - The five seeded showcase stores can be opened from the retailer login in **demo mode**; their ids are not UUIDs, so every read/write stays in the browser and never touches Supabase.
 
@@ -233,7 +234,7 @@ Every push and pull request runs the unit tests and a production build on GitHub
 ([workflow](.github/workflows/ci.yml)).
 
 ```bash
-npm test -- --watchAll=false   # 51 tests across 5 suites
+npm test -- --watchAll=false   # 55 tests across 5 suites
 npm run build                  # what CI verifies after the tests
 ```
 

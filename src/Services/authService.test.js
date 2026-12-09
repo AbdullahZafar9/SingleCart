@@ -22,7 +22,8 @@ import {
   reauthenticateAdmin,
   ensureProfile,
   requestPasswordReset,
-  updatePassword
+  updatePassword,
+  changePassword
 } from './authService';
 
 const buildProfileQuery = (result) => {
@@ -250,6 +251,61 @@ describe('updatePassword', () => {
     await expect(updatePassword('NewPass123!')).rejects.toThrow(
       'This reset link is invalid or has expired. Request a new one below.'
     );
+  });
+});
+
+describe('changePassword', () => {
+  const user = { id: 'user-1', email: 'owner@shop.com' };
+
+  it('verifies the current password before setting a new one', async () => {
+    supabase.auth.getUser.mockResolvedValue({ data: { user }, error: null });
+    supabase.auth.signInWithPassword.mockResolvedValue({ data: { user }, error: null });
+    supabase.auth.updateUser.mockResolvedValue({ data: { user }, error: null });
+
+    await expect(
+      changePassword({ currentPassword: 'OldPass123!', newPassword: 'NewPass123!' })
+    ).resolves.toEqual(user);
+
+    expect(supabase.auth.signInWithPassword).toHaveBeenCalledWith({
+      email: 'owner@shop.com',
+      password: 'OldPass123!'
+    });
+    expect(supabase.auth.updateUser).toHaveBeenCalledWith({ password: 'NewPass123!' });
+  });
+
+  it('refuses to update when the current password is wrong', async () => {
+    supabase.auth.getUser.mockResolvedValue({ data: { user }, error: null });
+    supabase.auth.signInWithPassword.mockResolvedValue({
+      data: { user: null },
+      error: { message: 'Invalid login credentials' }
+    });
+
+    await expect(
+      changePassword({ currentPassword: 'wrong', newPassword: 'NewPass123!' })
+    ).rejects.toThrow('Your current password is incorrect.');
+
+    expect(supabase.auth.updateUser).not.toHaveBeenCalled();
+  });
+
+  it('rejects when there is no signed-in session', async () => {
+    supabase.auth.getUser.mockResolvedValue({ data: { user: null }, error: null });
+
+    await expect(
+      changePassword({ currentPassword: 'OldPass123!', newPassword: 'NewPass123!' })
+    ).rejects.toThrow('Your session has expired. Please sign in again.');
+  });
+
+  it('maps a weak new password to a readable message', async () => {
+    supabase.auth.getUser.mockResolvedValue({ data: { user }, error: null });
+    supabase.auth.signInWithPassword.mockResolvedValue({ data: { user }, error: null });
+    supabase.auth.updateUser.mockResolvedValue({
+      data: { user: null },
+      error: { message: 'Password should be at least 6 characters' }
+    });
+
+    await expect(
+      changePassword({ currentPassword: 'OldPass123!', newPassword: 'short' })
+    ).rejects.toThrow('Choose a password with at least 8 characters.');
   });
 });
 

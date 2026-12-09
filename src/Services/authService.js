@@ -182,6 +182,49 @@ export const updatePassword = async (newPassword) => {
 };
 
 /**
+ * Change the signed-in user's password from inside the dashboard.
+ * The existing password is verified with a real Supabase credential check
+ * before the new one is accepted, so a borrowed session cannot silently
+ * take over the account.
+ */
+export const changePassword = async ({ currentPassword, newPassword }) => {
+  if (!isAuthConfigured) throw new Error(AUTH_NOT_CONFIGURED);
+
+  if (!currentPassword || !newPassword) {
+    throw new Error('Enter your current password and a new password.');
+  }
+
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  const user = userData?.user;
+
+  if (userError || !user?.email) {
+    throw new Error('Your session has expired. Please sign in again.');
+  }
+
+  const { error: verifyError } = await supabase.auth.signInWithPassword({
+    email: user.email,
+    password: currentPassword
+  });
+
+  if (verifyError) {
+    const friendly = getFriendlyAuthError(verifyError);
+    throw new Error(
+      friendly === 'Incorrect email or password.'
+        ? 'Your current password is incorrect.'
+        : friendly
+    );
+  }
+
+  const { data: updated, error: updateError } = await supabase.auth.updateUser({
+    password: newPassword
+  });
+
+  if (updateError) throw new Error(getFriendlyAuthError(updateError));
+
+  return updated?.user || user;
+};
+
+/**
  * Re-verify the signed-in administrator's own password before a destructive
  * action. This performs a real credential check against Supabase Auth.
  */

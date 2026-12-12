@@ -767,18 +767,18 @@ const RetailerDashboard = ({ currentRetailer, onLogout }) => {
                             background: 'rgba(245, 158, 11, 0.1)',
                             border: '1px dashed rgba(245, 158, 11, 0.35)',
                             borderRadius: '8px',
-                            padding: '8px 10px',
-                            fontSize: '0.76rem',
-                            color: 'var(--accent-gold-light)',
-                            lineHeight: 1.45
+                            padding: '10px',
+                            textAlign: 'center'
                           }}>
-                            <strong style={{ display: 'block', marginBottom: '2px' }}>
+                            <strong style={{
+                              display: 'block',
+                              fontSize: '0.86rem',
+                              fontWeight: '800',
+                              letterSpacing: '0.02em',
+                              color: 'var(--accent-gold-light)'
+                            }}>
                               Awaiting Customer PIN Verification
                             </strong>
-                            <span style={{ color: 'var(--text-secondary)' }}>
-                              Delivery marks itself as <strong>Completed</strong> automatically once the customer
-                              enters their 4-digit PIN on the tracker. You cannot confirm it manually.
-                            </span>
                           </div>
                         )}
 

@@ -88,7 +88,7 @@ const MallDirectory = ({
   };
 
   const handleOpenTracker = () => {
-    setActiveTrackedOrder(null); // Explicitly prompts user for Ticket ID first
+    setActiveTrackedOrder(null); // Explicitly prompts user for a tracking ID first
     setIsTrackerOpen(true);
   };
 
@@ -216,6 +216,7 @@ const MallDirectory = ({
         isOpen={isCheckoutOpen}
         onClose={() => setIsCheckoutOpen(false)}
         cart={cart}
+        shops={shops}
         onOrderSuccess={handleOrderSuccess}
       />
 

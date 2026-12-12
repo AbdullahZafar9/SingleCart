@@ -242,22 +242,23 @@ BEGIN
     RETURN NULL;
   END IF;
 
-  IF v_query ~ '^\d{1,6}$' THEN
-    -- Public 4-digit tracking ID takes priority over the internal row id.
+  -- The alphanumeric tracking ID (e.g. KAC-4821) always takes priority.
+  SELECT * INTO v_order
+  FROM public.orders
+  WHERE upper(tracking_id) = upper(v_query)
+  ORDER BY created_at DESC
+  LIMIT 1;
+
+  -- Legacy numeric ids are still accepted for older receipts.
+  IF NOT FOUND AND v_query ~ '^\d{1,6}$' THEN
+    v_numeric := v_query::BIGINT;
     SELECT * INTO v_order
     FROM public.orders
-    WHERE tracking_id = v_query
-    ORDER BY created_at DESC
+    WHERE id = v_numeric
     LIMIT 1;
+  END IF;
 
-    IF NOT FOUND THEN
-      v_numeric := v_query::BIGINT;
-      SELECT * INTO v_order
-      FROM public.orders
-      WHERE id = v_numeric
-      LIMIT 1;
-    END IF;
-  ELSE
+  IF NOT FOUND THEN
     SELECT * INTO v_order
     FROM public.orders
     WHERE customer_phone ILIKE '%' || v_query || '%'

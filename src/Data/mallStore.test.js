@@ -210,11 +210,11 @@ describe('placeOrder', () => {
 
     expect(order.id).toBe(7001);
     expect(order.total_price).toBe(54.5);
-    expect(order.tracking_id).toMatch(/^\d{4}$/);
+    expect(order.tracking_id).toMatch(/^[A-Z]{2,3}-\d{4}$/);
 
     const stored = JSON.parse(localStorage.getItem(ORDERS_KEY));
     expect(stored[0].id).toBe(7001);
-    expect(stored[0].tracking_id).toMatch(/^\d{4}$/);
+    expect(stored[0].tracking_id).toMatch(/^[A-Z]{2,3}-\d{4}$/);
   });
 
   it('keeps demo-store orders entirely local', async () => {
@@ -229,14 +229,14 @@ describe('placeOrder', () => {
     });
 
     expect(typeof order.id).toBe('number');
-    expect(order.tracking_id).toMatch(/^\d{4}$/);
+    expect(order.tracking_id).toMatch(/^KAC-\d{4}$/);
     expect(supabase.from).not.toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem(ORDERS_KEY))[0].customer_name).toBe('Demo Buyer');
   });
 });
 
 describe('tracking IDs and PIN delivery confirmation', () => {
-  it('finds a local order by its public 4-digit tracking ID', async () => {
+  it('finds a local order by its alphanumeric tracking ID', async () => {
     mockTables();
 
     const order = await placeOrder({

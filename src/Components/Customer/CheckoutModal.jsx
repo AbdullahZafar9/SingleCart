@@ -6,6 +6,7 @@ const CheckoutModal = ({
   isOpen,
   onClose,
   cart = [],
+  shops = [],
   onOrderSuccess
 }) => {
   const [customerName, setCustomerName] = useState('');
@@ -53,8 +54,10 @@ const CheckoutModal = ({
 
       for (const [retailerId, items] of Object.entries(itemsByRetailer)) {
         const subtotal = items.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+        const shop = shops.find((s) => String(s.id) === String(retailerId));
         const orderData = {
           retailer_id: retailerId,
+          retailer_name: shop?.shop_name || '',
           customer_name: customerName.trim(),
           customer_phone: customerPhone.trim(),
           delivery_notes: deliveryNotes.trim(),

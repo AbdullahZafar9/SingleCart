@@ -28,55 +28,76 @@ const setStoredList = (key, data) => {
   }
 };
 
-// Generate a unique 4-digit customer-facing tracking ID (1000-9999).
-// The internal database id stays private and can remain sequential.
-export const generateTrackingId = (existingOrders = []) => {
+// Build a short uppercase prefix from a shop name, e.g.
+// "Kinetics Apparel Co." -> "KAC", "Sando" -> "SAN".
+const buildTrackingPrefix = (shopName) => {
+  const cleaned = String(shopName || '')
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .trim();
+  const words = cleaned.split(/\s+/).filter(Boolean);
+
+  let prefix = words.map((word) => word[0]).join('').toUpperCase();
+  if (prefix.length < 3) {
+    prefix = `${prefix}${words.join('').replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}`.slice(0, 3);
+  }
+
+  return (prefix || 'SC').slice(0, 3);
+};
+
+// Generate a customer-facing tracking ID like "KAC-4821". Keeping it
+// alphanumeric makes it impossible to confuse with the 4-digit delivery PIN.
+export const generateTrackingId = (existingOrders = [], shopName = '') => {
+  const prefix = buildTrackingPrefix(shopName);
   const used = new Set(
     existingOrders
-      .map((order) => String(order?.tracking_id || '').trim())
+      .map((order) => String(order?.tracking_id || '').trim().toUpperCase())
       .filter(Boolean)
   );
 
   for (let attempt = 0; attempt < 100; attempt += 1) {
-    const candidate = String(Math.floor(1000 + Math.random() * 9000));
+    const candidate = `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
     if (!used.has(candidate)) return candidate;
   }
 
   // Deterministic fallback if the random generator keeps colliding.
   for (let code = 1000; code <= 9999; code += 1) {
-    if (!used.has(String(code))) return String(code);
+    const candidate = `${prefix}-${code}`;
+    if (!used.has(candidate)) return candidate;
   }
 
-  return String(Date.now()).slice(-4);
+  return `${prefix}-${String(Date.now()).slice(-4)}`;
 };
 
 // Public helper so every screen shows the same tracking ID for an order.
 // Legacy orders created before tracking IDs existed fall back to a stable
-// zero-padded id, which still resolves through the numeric-id lookup.
+// alphanumeric code derived from the internal id.
 export const getTrackingId = (order) => {
   if (!order) return '----';
   if (order.tracking_id) return String(order.tracking_id);
 
   const numericId = Number(order.id);
   if (Number.isFinite(numericId) && numericId > 0) {
-    return String(numericId).padStart(4, '0');
+    return `SC-${String(numericId).padStart(4, '0')}`;
   }
 
-  return String(order.id || '----');
+  return order.id ? `SC-${String(order.id).toUpperCase()}` : '----';
 };
 
-// Give older locally stored orders a permanent 4-digit tracking ID.
+// Give older locally stored orders a permanent alphanumeric tracking ID.
 const backfillLocalTrackingIds = () => {
   const storedOrders = getStoredList(STORAGE_KEYS.ORDERS, INITIAL_ORDERS);
   if (!storedOrders.some((order) => !order.tracking_id)) return;
 
+  const shops = getStoredList(STORAGE_KEYS.SHOPS, INITIAL_SHOPS);
   const used = [];
   const updated = storedOrders.map((order) => {
-    if (order.tracking_id) {
+    const isLegacyNumeric = /^\d{4}$/.test(String(order.tracking_id || ''));
+    if (order.tracking_id && !isLegacyNumeric) {
       used.push(order);
       return order;
     }
-    const trackingId = generateTrackingId(used);
+    const shop = shops.find((s) => String(s.id) === String(order.retailer_id));
+    const trackingId = generateTrackingId(used, shop?.shop_name);
     const upgraded = { ...order, tracking_id: trackingId };
     used.push(upgraded);
     return upgraded;
@@ -555,15 +576,24 @@ export const getOrders = async (retailerId = null) => {
       const { data, error } = await withTimeout(query);
 
       if (!error && Array.isArray(data)) {
-        // Orders created before tracking IDs existed get a permanent 4-digit
-        // code, persisted best-effort so it stays the same on every device.
+        // Orders created before tracking IDs existed get a permanent
+        // alphanumeric code, persisted best-effort so it stays the same on
+        // every device.
+        const localShops = getStoredList(STORAGE_KEYS.SHOPS, INITIAL_SHOPS);
+        const localShopNames = {};
+        localShops.forEach((shop) => {
+          localShopNames[String(shop.id)] = shop.shop_name;
+        });
+
         const usedTracking = data
           .map((order) => String(order.tracking_id || ''))
           .filter(Boolean);
         const trackedRemoteOrders = data.map((order) => {
-          if (order.tracking_id) return order;
+          const hasLegacyNumericCode = /^\d{4}$/.test(String(order.tracking_id || ''));
+          if (order.tracking_id && !hasLegacyNumericCode) return order;
           const trackingId = generateTrackingId(
-            usedTracking.map((code) => ({ tracking_id: code }))
+            usedTracking.map((code) => ({ tracking_id: code })),
+            localShopNames[String(order.retailer_id)] || ''
           );
           usedTracking.push(trackingId);
           try {
@@ -597,8 +627,21 @@ export const placeOrder = async (orderData) => {
     orderId = Math.floor(1000 + Math.random() * 9000);
   }
 
-  // 4-digit tracking code shown on the receipt and used in the tracker.
-  const trackingId = generateTrackingId(currentOrders);
+  // Tracking code is derived from the store name + 4 digits, so it can never
+  // be mistaken for the 4-digit delivery PIN.
+  let shopName = orderData.retailer_name || orderData.shop_name || '';
+  if (!shopName) {
+    const localShop = getShopByIdSync(orderData.retailer_id);
+    shopName = localShop?.shop_name || '';
+  }
+  if (!shopName) {
+    try {
+      const remoteShop = await getShopById(orderData.retailer_id);
+      shopName = remoteShop?.shop_name || '';
+    } catch (e) {}
+  }
+
+  const trackingId = generateTrackingId(currentOrders, shopName);
   const generatedOtp = orderData.delivery_otp || Math.floor(1000 + Math.random() * 9000).toString();
 
   const newOrder = {
@@ -639,7 +682,7 @@ export const placeOrder = async (orderData) => {
       // A 4-digit code can theoretically collide with another live order.
       // Retry with a fresh code before surfacing the insert failure.
       if (error && error.code === '23505') {
-        activePayload.tracking_id = generateTrackingId(currentOrders);
+        activePayload.tracking_id = generateTrackingId(currentOrders, shopName);
         newOrder.tracking_id = activePayload.tracking_id;
         ({ data, error } = await insertPayload(activePayload));
       }
@@ -723,22 +766,22 @@ export const findOrderByIdOrPhone = async (searchTerm) => {
     }
 
     try {
-      // Purely numeric terms are either the public 4-digit tracking ID or a
-      // legacy numeric order id.
+      // Tracking IDs are alphanumeric (e.g. KAC-4821), so look them up
+      // case-insensitively before falling back to id or phone lookup.
+      const { data: trackedOrders, error: trackedError } = await withTimeout(
+        supabase
+          .from('orders')
+          .select('*')
+          .ilike('tracking_id', rawTerm)
+          .order('created_at', { ascending: false })
+          .limit(1)
+      );
+
+      if (!trackedError && trackedOrders && trackedOrders.length > 0) {
+        return trackedOrders[0];
+      }
+
       if (/^\d{1,6}$/.test(rawTerm)) {
-        const { data: trackedOrders, error: trackedError } = await withTimeout(
-          supabase
-            .from('orders')
-            .select('*')
-            .eq('tracking_id', rawTerm)
-            .order('created_at', { ascending: false })
-            .limit(1)
-        );
-
-        if (!trackedError && trackedOrders && trackedOrders.length > 0) {
-          return trackedOrders[0];
-        }
-
         const { data: idOrders, error: idError } = await withTimeout(
           supabase.from('orders').select('*').eq('id', parseInt(rawTerm, 10)).limit(1)
         );
@@ -767,7 +810,7 @@ export const findOrderByIdOrPhone = async (searchTerm) => {
   const currentOrders = getStoredList(STORAGE_KEYS.ORDERS, INITIAL_ORDERS);
   const digits = term.replace(/\D/g, '');
   const found = currentOrders.find((o) => {
-    const trackingMatch = String(getTrackingId(o)) === rawTerm;
+    const trackingMatch = String(getTrackingId(o)).toLowerCase() === term;
     const idMatch = String(o.id) === rawTerm;
     const phoneMatch =
       o.customer_phone &&

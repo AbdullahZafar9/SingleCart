@@ -195,7 +195,7 @@ const OrderTrackerModal = ({
                 Enter Your Tracking ID
               </h4>
               <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', maxWidth: '340px', margin: '0 auto 18px', lineHeight: 1.45 }}>
-                Please enter the <strong>4-digit Tracking ID</strong> from your order receipt (e.g., <strong>9845</strong>) or phone number to trace your parcel.
+                Please enter the <strong>Tracking ID</strong> from your order receipt (e.g., <strong>KAC-4821</strong>) or phone number to trace your parcel.
               </p>
 
               <form onSubmit={handleSearchOrder} style={{ maxWidth: '360px', margin: '0 auto' }}>
@@ -203,7 +203,7 @@ const OrderTrackerModal = ({
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="Enter Tracking ID (e.g. 9845)"
+                    placeholder="Enter Tracking ID (e.g. KAC-4821)"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     style={{

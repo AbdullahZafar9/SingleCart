@@ -2172,6 +2172,8 @@ export const INITIAL_PRODUCTS = [
 export const INITIAL_ORDERS = [
   {
     id: 1001,
+    tracking_id: '4821',
+    delivery_otp: '1122',
     retailer_id: 'retailer-1',
     customer_name: 'Marcus Vance',
     customer_phone: '+1 (555) 234-9812',
@@ -2185,6 +2187,8 @@ export const INITIAL_ORDERS = [
   },
   {
     id: 1002,
+    tracking_id: '7392',
+    delivery_otp: '3344',
     retailer_id: 'retailer-3',
     customer_name: 'Sophia Chen',
     customer_phone: '+1 (555) 891-2304',
@@ -2198,6 +2202,8 @@ export const INITIAL_ORDERS = [
   },
   {
     id: 1003,
+    tracking_id: '6154',
+    delivery_otp: '5566',
     retailer_id: 'retailer-4',
     customer_name: 'Liam Gallagher',
     customer_phone: '+1 (555) 345-6789',
@@ -2211,6 +2217,8 @@ export const INITIAL_ORDERS = [
   },
   {
     id: 1004,
+    tracking_id: '9043',
+    delivery_otp: '7788',
     retailer_id: 'retailer-2',
     customer_name: 'Elena Rostova',
     customer_phone: '+1 (555) 778-9901',
@@ -2224,6 +2232,8 @@ export const INITIAL_ORDERS = [
   },
   {
     id: 1005,
+    tracking_id: '2876',
+    delivery_otp: '9900',
     retailer_id: 'retailer-5',
     customer_name: 'Devon Brooks',
     customer_phone: '+1 (555) 432-1199',

@@ -11,6 +11,8 @@ import {
   getOrders,
   saveProduct,
   placeOrder,
+  findOrderByIdOrPhone,
+  confirmOrderDeliveryWithPin,
   toggleProductStock,
   deleteProduct
 } from './mallStore';
@@ -208,9 +210,11 @@ describe('placeOrder', () => {
 
     expect(order.id).toBe(7001);
     expect(order.total_price).toBe(54.5);
+    expect(order.tracking_id).toMatch(/^\d{4}$/);
 
     const stored = JSON.parse(localStorage.getItem(ORDERS_KEY));
     expect(stored[0].id).toBe(7001);
+    expect(stored[0].tracking_id).toMatch(/^\d{4}$/);
   });
 
   it('keeps demo-store orders entirely local', async () => {
@@ -225,8 +229,53 @@ describe('placeOrder', () => {
     });
 
     expect(typeof order.id).toBe('number');
+    expect(order.tracking_id).toMatch(/^\d{4}$/);
     expect(supabase.from).not.toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem(ORDERS_KEY))[0].customer_name).toBe('Demo Buyer');
+  });
+});
+
+describe('tracking IDs and PIN delivery confirmation', () => {
+  it('finds a local order by its public 4-digit tracking ID', async () => {
+    mockTables();
+
+    const order = await placeOrder({
+      retailer_id: 'retailer-1',
+      customer_name: 'Tracking Buyer',
+      customer_phone: '03001234567',
+      total_price: '10',
+      items: []
+    });
+
+    const found = await findOrderByIdOrPhone(order.tracking_id);
+
+    expect(found).toMatchObject({
+      id: order.id,
+      tracking_id: order.tracking_id
+    });
+  });
+
+  it('only completes delivery when the customer PIN matches', async () => {
+    mockTables();
+
+    const order = await placeOrder({
+      retailer_id: 'retailer-1',
+      customer_name: 'PIN Buyer',
+      customer_phone: '03001234567',
+      total_price: '10',
+      delivery_otp: '4321',
+      items: []
+    });
+
+    const wrongPin = await confirmOrderDeliveryWithPin(order.id, '0000');
+    expect(wrongPin.success).toBe(false);
+
+    const correctPin = await confirmOrderDeliveryWithPin(order.id, '4321');
+    expect(correctPin.success).toBe(true);
+    expect(correctPin.order.status).toBe('Completed');
+
+    const stored = JSON.parse(localStorage.getItem(ORDERS_KEY));
+    expect(stored.find((row) => String(row.id) === String(order.id)).status).toBe('Completed');
   });
 });
 

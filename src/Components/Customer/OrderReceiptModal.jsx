@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, Download, ShieldCheck, Truck, Check, AlertCircle, ShoppingBag } from 'lucide-react';
+import { getTrackingId } from '../../Data/mallStore';
 
 const OrderReceiptModal = ({
   isOpen,
@@ -53,11 +54,11 @@ const OrderReceiptModal = ({
     ctx.lineTo(560, 105);
     ctx.stroke();
 
-    // Ticket # & Date
+    // Tracking ID & Date
     ctx.textAlign = 'left';
     ctx.fillStyle = '#fbbf24';
     ctx.font = 'bold 20px monospace';
-    ctx.fillText(`TICKET #${order.id}`, 40, 140);
+    ctx.fillText(`TRACKING ID #${getTrackingId(order)}`, 40, 140);
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = '14px sans-serif';
@@ -162,7 +163,7 @@ const OrderReceiptModal = ({
     try {
       const dataUrl = canvas.toDataURL('image/png');
       const link = document.createElement('a');
-      link.download = `SingleCart_Receipt_${order.id}.png`;
+      link.download = `SingleCart_Receipt_${getTrackingId(order)}.png`;
       link.href = dataUrl;
       link.click();
       setDownloaded(true);
@@ -211,7 +212,7 @@ const OrderReceiptModal = ({
                 Order Receipt
               </h3>
               <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-                Ticket #{order.id} • Cash on Delivery
+                Tracking #{getTrackingId(order)} • Cash on Delivery
               </span>
             </div>
           </div>

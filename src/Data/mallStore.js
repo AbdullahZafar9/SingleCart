@@ -28,6 +28,63 @@ const setStoredList = (key, data) => {
   }
 };
 
+// Generate a unique 4-digit customer-facing tracking ID (1000-9999).
+// The internal database id stays private and can remain sequential.
+export const generateTrackingId = (existingOrders = []) => {
+  const used = new Set(
+    existingOrders
+      .map((order) => String(order?.tracking_id || '').trim())
+      .filter(Boolean)
+  );
+
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const candidate = String(Math.floor(1000 + Math.random() * 9000));
+    if (!used.has(candidate)) return candidate;
+  }
+
+  // Deterministic fallback if the random generator keeps colliding.
+  for (let code = 1000; code <= 9999; code += 1) {
+    if (!used.has(String(code))) return String(code);
+  }
+
+  return String(Date.now()).slice(-4);
+};
+
+// Public helper so every screen shows the same tracking ID for an order.
+// Legacy orders created before tracking IDs existed fall back to a stable
+// zero-padded id, which still resolves through the numeric-id lookup.
+export const getTrackingId = (order) => {
+  if (!order) return '----';
+  if (order.tracking_id) return String(order.tracking_id);
+
+  const numericId = Number(order.id);
+  if (Number.isFinite(numericId) && numericId > 0) {
+    return String(numericId).padStart(4, '0');
+  }
+
+  return String(order.id || '----');
+};
+
+// Give older locally stored orders a permanent 4-digit tracking ID.
+const backfillLocalTrackingIds = () => {
+  const storedOrders = getStoredList(STORAGE_KEYS.ORDERS, INITIAL_ORDERS);
+  if (!storedOrders.some((order) => !order.tracking_id)) return;
+
+  const used = [];
+  const updated = storedOrders.map((order) => {
+    if (order.tracking_id) {
+      used.push(order);
+      return order;
+    }
+    const trackingId = generateTrackingId(used);
+    const upgraded = { ...order, tracking_id: trackingId };
+    used.push(upgraded);
+    return upgraded;
+  });
+
+  setStoredList(STORAGE_KEYS.ORDERS, updated);
+};
+
 // Initialize default storage on first load
 export const initializeLocalStorage = () => {
   // Clean up legacy storage versions
@@ -91,6 +148,8 @@ export const initializeLocalStorage = () => {
   if (!localStorage.getItem(STORAGE_KEYS.REVIEWS)) {
     setStoredList(STORAGE_KEYS.REVIEWS, INITIAL_REVIEWS || []);
   }
+
+  backfillLocalTrackingIds();
 };
 
 initializeLocalStorage();
@@ -496,9 +555,28 @@ export const getOrders = async (retailerId = null) => {
       const { data, error } = await withTimeout(query);
 
       if (!error && Array.isArray(data)) {
-        const remoteIds = new Set(data.map((order) => String(order.id)));
+        // Orders created before tracking IDs existed get a permanent 4-digit
+        // code, persisted best-effort so it stays the same on every device.
+        const usedTracking = data
+          .map((order) => String(order.tracking_id || ''))
+          .filter(Boolean);
+        const trackedRemoteOrders = data.map((order) => {
+          if (order.tracking_id) return order;
+          const trackingId = generateTrackingId(
+            usedTracking.map((code) => ({ tracking_id: code }))
+          );
+          usedTracking.push(trackingId);
+          try {
+            Promise.resolve(
+              supabase.from('orders').update({ tracking_id: trackingId }).eq('id', order.id)
+            ).catch(() => {});
+          } catch (e) {}
+          return { ...order, tracking_id: trackingId };
+        });
+
+        const remoteIds = new Set(trackedRemoteOrders.map((order) => String(order.id)));
         const localOnly = localOrders.filter((order) => !remoteIds.has(String(order.id)));
-        return [...data, ...localOnly];
+        return [...trackedRemoteOrders, ...localOnly];
       }
     } catch (e) {
       console.warn('Falling back to local orders:', e);
@@ -509,11 +587,23 @@ export const getOrders = async (retailerId = null) => {
 };
 
 export const placeOrder = async (orderData) => {
-  const orderId = Math.floor(1000 + Math.random() * 9000);
+  const currentOrders = getStoredList(STORAGE_KEYS.ORDERS, INITIAL_ORDERS);
+
+  // Local id is only an internal record key for demo shops; real shops adopt
+  // the Postgres identity id. Customers never see this value.
+  const usedIds = new Set(currentOrders.map((order) => String(order.id)));
+  let orderId = Math.floor(1000 + Math.random() * 9000);
+  while (usedIds.has(String(orderId))) {
+    orderId = Math.floor(1000 + Math.random() * 9000);
+  }
+
+  // 4-digit tracking code shown on the receipt and used in the tracker.
+  const trackingId = generateTrackingId(currentOrders);
   const generatedOtp = orderData.delivery_otp || Math.floor(1000 + Math.random() * 9000).toString();
 
   const newOrder = {
     id: orderId,
+    tracking_id: trackingId,
     retailer_id: orderData.retailer_id,
     customer_name: orderData.customer_name.trim(),
     customer_phone: orderData.customer_phone.trim(),
@@ -526,7 +616,6 @@ export const placeOrder = async (orderData) => {
   };
 
   // Local storage save
-  const currentOrders = getStoredList(STORAGE_KEYS.ORDERS, INITIAL_ORDERS);
   const updatedOrders = [newOrder, ...currentOrders];
   setStoredList(STORAGE_KEYS.ORDERS, updatedOrders);
 
@@ -540,29 +629,49 @@ export const placeOrder = async (orderData) => {
     try {
       const { id, ...orderPayload } = newOrder;
       let inserted = null;
+      let activePayload = { ...orderPayload };
 
-      const { data, error } = await withTimeout(
-        supabase.from('orders').insert([orderPayload]).select()
-      );
+      const insertPayload = (payload) =>
+        withTimeout(supabase.from('orders').insert([payload]).select());
+
+      let { data, error } = await insertPayload(activePayload);
+
+      // A 4-digit code can theoretically collide with another live order.
+      // Retry with a fresh code before surfacing the insert failure.
+      if (error && error.code === '23505') {
+        activePayload.tracking_id = generateTrackingId(currentOrders);
+        newOrder.tracking_id = activePayload.tracking_id;
+        ({ data, error } = await insertPayload(activePayload));
+      }
+
+      // Older deployments may not have the new columns yet. Drop each missing
+      // optional column and retry so the order still reaches the retailer.
+      for (let attempt = 0; attempt < 2 && error; attempt += 1) {
+        const message = error.message || '';
+        const missingColumn =
+          error.code === '42703' || /column .* does not exist/i.test(message);
+        if (!missingColumn) break;
+
+        const dropTracking = /tracking_id/i.test(message) && 'tracking_id' in activePayload;
+        const dropOtp = /delivery_otp/i.test(message) && 'delivery_otp' in activePayload;
+        if (!dropTracking && !dropOtp) break;
+
+        console.warn('Supabase order insert retrying without optional columns:', message);
+        if (dropTracking) delete activePayload.tracking_id;
+        if (dropOtp) delete activePayload.delivery_otp;
+        ({ data, error } = await insertPayload(activePayload));
+      }
 
       if (!error && data && data[0]) {
         inserted = data[0];
-      } else if (error) {
-        // Retry without delivery_otp if column has not been added to Supabase yet
-        console.warn('Supabase place order retrying without delivery_otp column:', error.message);
-        const { delivery_otp, ...fallbackOrder } = orderPayload;
-        const { data: retryData } = await withTimeout(
-          supabase.from('orders').insert([fallbackOrder]).select()
-        );
-        if (retryData && retryData[0]) {
-          inserted = retryData[0];
-        }
       }
 
       if (inserted) {
         newOrder.id = inserted.id;
         const syncedOrders = getStoredList(STORAGE_KEYS.ORDERS, INITIAL_ORDERS).map((order) =>
-          String(order.id) === String(orderId) ? { ...order, id: inserted.id } : order
+          String(order.id) === String(orderId)
+            ? { ...order, id: inserted.id, tracking_id: order.tracking_id || newOrder.tracking_id }
+            : order
         );
         setStoredList(STORAGE_KEYS.ORDERS, syncedOrders);
         try {
@@ -591,21 +700,63 @@ export const getLastTrackedOrder = () => {
 
 export const findOrderByIdOrPhone = async (searchTerm) => {
   if (!searchTerm) return null;
-  const term = String(searchTerm).trim().toLowerCase();
+  const rawTerm = String(searchTerm).trim();
+  const term = rawTerm.toLowerCase();
 
   // Try Supabase first
   if (isSupabaseConfigured && supabase) {
-    try {
-      let query;
-      // If purely digits and length <= 6, treat as possible order ID
-      if (/^\d{1,6}$/.test(term)) {
-        query = supabase.from('orders').select('*').eq('id', parseInt(term, 10)).limit(1);
-      } else {
-        query = supabase.from('orders').select('*').ilike('customer_phone', `%${term}%`).order('created_at', { ascending: false }).limit(1);
+    // The RPC runs with definer rights so anonymous customers can look up
+    // their own order even though direct SELECT on orders is RLS-protected.
+    if (typeof supabase.rpc === 'function') {
+      try {
+        const { data: trackedOrder, error: rpcError } = await withTimeout(
+          supabase.rpc('track_order', { p_query: rawTerm })
+        );
+        if (!rpcError && trackedOrder) {
+          const parsed =
+            typeof trackedOrder === 'string' ? JSON.parse(trackedOrder) : trackedOrder;
+          if (parsed) return parsed;
+        }
+      } catch (e) {
+        // Function not deployed yet: fall through to the legacy queries.
       }
-      const { data, error } = await withTimeout(query);
-      if (!error && data && data.length > 0) {
-        return data[0];
+    }
+
+    try {
+      // Purely numeric terms are either the public 4-digit tracking ID or a
+      // legacy numeric order id.
+      if (/^\d{1,6}$/.test(rawTerm)) {
+        const { data: trackedOrders, error: trackedError } = await withTimeout(
+          supabase
+            .from('orders')
+            .select('*')
+            .eq('tracking_id', rawTerm)
+            .order('created_at', { ascending: false })
+            .limit(1)
+        );
+
+        if (!trackedError && trackedOrders && trackedOrders.length > 0) {
+          return trackedOrders[0];
+        }
+
+        const { data: idOrders, error: idError } = await withTimeout(
+          supabase.from('orders').select('*').eq('id', parseInt(rawTerm, 10)).limit(1)
+        );
+        if (!idError && idOrders && idOrders.length > 0) {
+          return idOrders[0];
+        }
+      } else {
+        const { data, error } = await withTimeout(
+          supabase
+            .from('orders')
+            .select('*')
+            .ilike('customer_phone', `%${term}%`)
+            .order('created_at', { ascending: false })
+            .limit(1)
+        );
+        if (!error && data && data.length > 0) {
+          return data[0];
+        }
       }
     } catch (e) {
       console.warn('Supabase search order error, falling back to local storage:', e);
@@ -614,26 +765,98 @@ export const findOrderByIdOrPhone = async (searchTerm) => {
 
   // Fallback to local storage
   const currentOrders = getStoredList(STORAGE_KEYS.ORDERS, INITIAL_ORDERS);
+  const digits = term.replace(/\D/g, '');
   const found = currentOrders.find((o) => {
-    const idMatch = String(o.id) === term;
-    const phoneMatch = o.customer_phone && o.customer_phone.replace(/\D/g, '').includes(term.replace(/\D/g, ''));
-    return idMatch || (term.length >= 4 && phoneMatch);
+    const trackingMatch = String(getTrackingId(o)) === rawTerm;
+    const idMatch = String(o.id) === rawTerm;
+    const phoneMatch =
+      o.customer_phone &&
+      digits.length >= 4 &&
+      o.customer_phone.replace(/\D/g, '').includes(digits);
+    return trackingMatch || idMatch || phoneMatch;
   });
 
   return found || null;
 };
 
+// Mirror a verified delivery into this browser's cache so open tracker and
+// dashboard panels update immediately, even if the order came from Supabase.
+const completeStoredOrderLocally = (orderId) => {
+  const currentOrders = getStoredList(STORAGE_KEYS.ORDERS, INITIAL_ORDERS);
+  const updatedOrders = currentOrders.map((o) =>
+    String(o.id) === String(orderId) ? { ...o, status: 'Completed' } : o
+  );
+  setStoredList(STORAGE_KEYS.ORDERS, updatedOrders);
+
+  try {
+    const lastRaw = localStorage.getItem('sc_last_order');
+    if (lastRaw) {
+      const lastObj = JSON.parse(lastRaw);
+      if (String(lastObj.id) === String(orderId)) {
+        localStorage.setItem(
+          'sc_last_order',
+          JSON.stringify({ ...lastObj, status: 'Completed' })
+        );
+      }
+    }
+  } catch (e) {}
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('sc:orders_updated', {
+        detail: { orderId, newStatus: 'Completed' }
+      })
+    );
+  }
+};
+
 export const confirmOrderDeliveryWithPin = async (orderId, pin) => {
   const currentOrders = getStoredList(STORAGE_KEYS.ORDERS, INITIAL_ORDERS);
-  const orderIndex = currentOrders.findIndex((o) => String(o.id) === String(orderId));
+  const order = currentOrders.find((o) => String(o.id) === String(orderId));
+  const inputOtp = String(pin || '').trim();
 
-  if (orderIndex === -1) {
+  // Secure server-side path for real shops. This also lets a customer complete
+  // an order on a device that has never cached that order locally.
+  const shouldUseRemote =
+    (!order || isValidUUID(order.retailer_id)) &&
+    isSupabaseConfigured &&
+    supabase &&
+    typeof supabase.rpc === 'function';
+
+  if (shouldUseRemote) {
+    try {
+      const { data, error } = await withTimeout(
+        supabase.rpc('confirm_order_delivery', {
+          p_order_id: Number(orderId),
+          p_pin: inputOtp
+        })
+      );
+
+      if (!error && data) {
+        const result = typeof data === 'string' ? JSON.parse(data) : data;
+        if (result?.success && result.order) {
+          completeStoredOrderLocally(orderId);
+          return { success: true, order: result.order };
+        }
+        if (result?.success === false) {
+          const message = result.message || '';
+          // "Order not found" may just mean the row is local-only; try the
+          // local PIN check below. A PIN rejection is authoritative.
+          if (!(/locate/i.test(message) && order) && /pin/i.test(message)) {
+            return { success: false, message };
+          }
+        }
+      }
+    } catch (e) {
+      // RPC not deployed yet: fall back to local verification.
+    }
+  }
+
+  if (!order) {
     return { success: false, message: 'Order could not be located in records.' };
   }
 
-  const order = currentOrders[orderIndex];
   const storedOtp = String(order.delivery_otp || '').trim();
-  const inputOtp = String(pin || '').trim();
 
   // If order has a PIN, verify match (or allow fallback if order was placed prior to OTP feature)
   if (storedOtp && storedOtp !== inputOtp) {
@@ -643,8 +866,7 @@ export const confirmOrderDeliveryWithPin = async (orderId, pin) => {
     };
   }
 
-  // Advance status to Completed
-  await updateOrderStatus(orderId, 'Completed');
+  completeStoredOrderLocally(orderId);
 
   const updatedOrder = { ...order, status: 'Completed' };
   try {
@@ -895,8 +1117,18 @@ export const subscribeToOrders = (onUpdate, retailerId = null) => {
     onUpdate(e.detail);
   };
 
+  // Cross-tab fallback for demo/local orders: another tab writing orders to
+  // localStorage notifies this tab, so a customer PIN confirmation appears on
+  // the retailer dashboard without a manual refresh.
+  const handleStorageEvent = (e) => {
+    if (e.key === STORAGE_KEYS.ORDERS) {
+      onUpdate({ storageSync: true });
+    }
+  };
+
   if (typeof window !== 'undefined') {
     window.addEventListener('sc:orders_updated', handleCustomEvent);
+    window.addEventListener('storage', handleStorageEvent);
   }
 
   let supabaseChannel = null;
@@ -916,6 +1148,7 @@ export const subscribeToOrders = (onUpdate, retailerId = null) => {
   return () => {
     if (typeof window !== 'undefined') {
       window.removeEventListener('sc:orders_updated', handleCustomEvent);
+      window.removeEventListener('storage', handleStorageEvent);
     }
     if (supabaseChannel && supabase) {
       supabase.removeChannel(supabaseChannel);

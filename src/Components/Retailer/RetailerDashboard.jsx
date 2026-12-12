@@ -33,6 +33,7 @@ import {
 import {
   getOrders,
   updateOrderStatus,
+  getTrackingId,
   subscribeToOrders,
   getReviewsSync,
   subscribeToReviews,
@@ -701,7 +702,7 @@ const RetailerDashboard = ({ currentRetailer, onLogout }) => {
                   return (
                     <div key={order.id} className="retailer-order-card">
                       <div className="order-card-top">
-                        <span className="order-id-badge">Ticket #{order.id}</span>
+                        <span className="order-id-badge">Tracking #{getTrackingId(order)}</span>
                         <span className={`status-pill ${statusClass}`}>{order.status}</span>
                       </div>
 
@@ -761,33 +762,23 @@ const RetailerDashboard = ({ currentRetailer, onLogout }) => {
                         )}
 
                         {order.status === 'Ready' && (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
-                            <div style={{
-                              background: 'rgba(245, 158, 11, 0.1)',
-                              border: '1px dashed rgba(245, 158, 11, 0.35)',
-                              borderRadius: '6px',
-                              padding: '6px 8px',
-                              fontSize: '0.74rem',
-                              color: 'var(--accent-gold-light)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between'
-                            }}>
-                              <span>Awaiting Customer PIN</span>
-                              {order.delivery_otp && (
-                                <span style={{ fontWeight: '800', fontFamily: 'monospace', color: '#fbbf24' }}>
-                                  PIN: {order.delivery_otp}
-                                </span>
-                              )}
-                            </div>
-                            <button
-                              className="action-btn complete"
-                              onClick={() => handleStatusAdvance(order.id, 'Completed')}
-                              title="Manually confirm if customer verified receipt"
-                            >
-                              <CheckCircle size={14} />
-                              <span>Confirm Cash Collected (${Number(order.total_price).toFixed(2)})</span>
-                            </button>
+                          <div style={{
+                            width: '100%',
+                            background: 'rgba(245, 158, 11, 0.1)',
+                            border: '1px dashed rgba(245, 158, 11, 0.35)',
+                            borderRadius: '8px',
+                            padding: '8px 10px',
+                            fontSize: '0.76rem',
+                            color: 'var(--accent-gold-light)',
+                            lineHeight: 1.45
+                          }}>
+                            <strong style={{ display: 'block', marginBottom: '2px' }}>
+                              Awaiting Customer PIN Verification
+                            </strong>
+                            <span style={{ color: 'var(--text-secondary)' }}>
+                              Delivery marks itself as <strong>Completed</strong> automatically once the customer
+                              enters their 4-digit PIN on the tracker. You cannot confirm it manually.
+                            </span>
                           </div>
                         )}
 
@@ -813,7 +804,7 @@ const RetailerDashboard = ({ currentRetailer, onLogout }) => {
                           type="button"
                           className="order-card-delete-btn"
                           onClick={() => setOrderToDelete(order)}
-                          title={`Cancel or Delete Ticket #${order.id}`}
+                          title={`Cancel or Delete Tracking #${getTrackingId(order)}`}
                         >
                           <Trash2 size={13} />
                           <span>Cancel / Delete Order</span>
@@ -1319,7 +1310,7 @@ const RetailerDashboard = ({ currentRetailer, onLogout }) => {
 
             <div className="modal-body">
               <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginBottom: '14px', lineHeight: 1.5 }}>
-                Are you sure you want to cancel and permanently delete <strong>Ticket #{orderToDelete.id}</strong> from your fulfillment queue?
+                Are you sure you want to cancel and permanently delete <strong>Tracking #{getTrackingId(orderToDelete)}</strong> from your fulfillment queue?
               </p>
 
               <div style={{

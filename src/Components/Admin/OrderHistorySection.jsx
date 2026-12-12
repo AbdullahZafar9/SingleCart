@@ -13,6 +13,7 @@ import {
   Filter
 } from 'lucide-react';
 import ClearDataModal from './ClearDataModal';
+import { getTrackingId } from '../../Data/mallStore';
 
 const OrderHistorySection = ({ orders = [], shops = [], onDataCleared }) => {
   const [timeframe, setTimeframe] = useState('day'); // 'day' | 'week' | 'month' | 'year' | 'custom'
@@ -113,8 +114,14 @@ const OrderHistorySection = ({ orders = [], shops = [], onDataCleared }) => {
         const shopName = (shop?.shop_name || '').toLowerCase();
         const customer = (o.customer_name || '').toLowerCase();
         const orderId = String(o.id).toLowerCase();
+        const trackingId = getTrackingId(o).toLowerCase();
 
-        return shopName.includes(q) || customer.includes(q) || orderId.includes(q);
+        return (
+          shopName.includes(q) ||
+          customer.includes(q) ||
+          orderId.includes(q) ||
+          trackingId.includes(q)
+        );
       }
 
       return true;
@@ -309,7 +316,7 @@ const OrderHistorySection = ({ orders = [], shops = [], onDataCleared }) => {
           <table className="tenants-table history-table">
             <thead>
               <tr>
-                <th>Order #</th>
+                <th>Tracking #</th>
                 <th>Date & Time</th>
                 <th>Storefront</th>
                 <th>Customer</th>
@@ -335,7 +342,7 @@ const OrderHistorySection = ({ orders = [], shops = [], onDataCleared }) => {
                 return (
                   <tr key={order.id}>
                     <td>
-                      <span className="order-id-badge">#{order.id}</span>
+                      <span className="order-id-badge">#{getTrackingId(order)}</span>
                     </td>
                     <td>
                       <div className="order-date-col">

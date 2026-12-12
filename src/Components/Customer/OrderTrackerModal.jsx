@@ -13,7 +13,8 @@ import {
 import {
   subscribeToOrders,
   findOrderByIdOrPhone,
-  confirmOrderDeliveryWithPin
+  confirmOrderDeliveryWithPin,
+  getTrackingId
 } from '../../Data/mallStore';
 
 const STATUS_STEPS = [
@@ -83,7 +84,7 @@ const OrderTrackerModal = ({
         setOrder(found);
         setSearchQuery('');
       } else {
-        setSearchError('No active parcel found with that Ticket ID or phone number. Please check your receipt.');
+        setSearchError('No active parcel found with that Tracking ID or phone number. Please check your receipt.');
       }
     } catch (err) {
       setSearchError('Error looking up order. Please try again.');
@@ -156,7 +157,7 @@ const OrderTrackerModal = ({
                 Live Parcel Tracker
               </h3>
               <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
-                {order ? `Ticket #${order.id} • Real-Time Trace` : 'Enter Ticket ID to View Live Stream'}
+                {order ? `Tracking #${getTrackingId(order)} • Real-Time Trace` : 'Enter Tracking ID to View Live Stream'}
               </span>
             </div>
           </div>
@@ -191,10 +192,10 @@ const OrderTrackerModal = ({
               </div>
 
               <h4 style={{ fontSize: '1.15rem', fontWeight: '800', marginBottom: '6px' }}>
-                Enter Your Order Ticket ID
+                Enter Your Tracking ID
               </h4>
               <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', maxWidth: '340px', margin: '0 auto 18px', lineHeight: 1.45 }}>
-                Please enter the <strong>Ticket ID</strong> from your order receipt (e.g., <strong>9845</strong>) or phone number to trace your parcel.
+                Please enter the <strong>4-digit Tracking ID</strong> from your order receipt (e.g., <strong>9845</strong>) or phone number to trace your parcel.
               </p>
 
               <form onSubmit={handleSearchOrder} style={{ maxWidth: '360px', margin: '0 auto' }}>
@@ -202,7 +203,7 @@ const OrderTrackerModal = ({
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="Enter Ticket # (e.g. 9845)"
+                    placeholder="Enter Tracking ID (e.g. 9845)"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     style={{
@@ -247,7 +248,7 @@ const OrderTrackerModal = ({
                     Tracking Parcel
                   </span>
                   <div style={{ fontWeight: '800', fontSize: '1rem', color: 'var(--text-primary)' }}>
-                    Ticket #{order.id}
+                    Tracking #{getTrackingId(order)}
                   </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
@@ -441,7 +442,7 @@ const OrderTrackerModal = ({
                   }}
                 >
                   <RotateCcw size={11} />
-                  <span>Track another ticket ID</span>
+                  <span>Track another order</span>
                 </button>
               </div>
             </>
